@@ -1,10 +1,17 @@
-# Drama Studio 0.99.11
+# Drama Studio 0.99.12
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
 The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
+
+Version 0.99.12 begins the guided-workflow redesign. Home now shows one
+plain-language next action, a five-stage creative progress rail, recent episode
+cards, and one persistent AI job bar. Model health, benchmarks, handoff details,
+and raw job recovery moved to **Settings & diagnostics**. Export results now
+remain inside **Export**, and normal creative screens no longer require manual
+refresh buttons.
 
 The Windows launcher keeps editable episodes, generated media, caches, reports,
 and logs in the per-user `Drama Studio\\Data` folder. The installed program
@@ -25,7 +32,7 @@ Every new episode receives an `orchestration.json`
 manifest plus `jobs`, `logs/orchestrator`, `assets`, and `exports` folders. The
 orchestrator records the exact registry model, prompt/seed payload, timing,
 artifacts, and failure state so a shot or writing request can be retried or
-reproduced later. The Overview tab exposes provider health, recent jobs, and
+reproduced later. **Settings & diagnostics** exposes provider health, recent jobs, and
 recovery for jobs left running by a closed session.
 Retrying a failed storyboard, character reference, voice, dialogue-audio,
 transcription, or video-render job now replays the saved operation in the
@@ -37,7 +44,7 @@ jobs also save a replay handler, so those writing passes can be retried without
 re-entering their settings. New Qwen visual-review jobs also retain the shot,
 take, and review-focus context needed to replay a failed frame review.
 
-The **Cast library** includes an optional **Generate a local character reference**
+**Characters** includes an optional **Generate a local character reference**
 panel. Start ComfyUI with its API enabled, place an SDXL checkpoint in its
 `models/checkpoints` folder, use **Discover checkpoints**, then generate a
 portrait. Drama Studio saves the image inside the episode, makes it available
@@ -51,7 +58,7 @@ each result records both the source reference and the staged ComfyUI input path.
 **FLUX.2 Klein quality** is also available for a slower text-to-image quality
 pass and uses the local Qwen FP4 text encoder and FLUX VAE.
 
-The Cast library also includes **AI cast pass · screenplay to editable
+Characters also includes **AI cast pass · screenplay to editable
 characters**. After saving a screenplay, the local LM Studio writer extracts
 its named character cues and proposes conservative, repeatable appearance and
 voice direction. Existing manual cast cards are preserved; new cards are saved
@@ -60,20 +67,20 @@ The pass records its model, endpoint, source screenplay timestamp, created
 character IDs, and review rows in the episode, and warns when the screenplay
 changes so an old cast extraction cannot be mistaken for current continuity.
 
-Before spending video time, open a saved shot in **Cinema → AI storyboard still · ComfyUI**
+Before spending video time, open a saved shot in **Review → AI storyboard still · ComfyUI**
 and generate a landscape planning frame. The pass uses the saved cast, visual bible,
 camera direction, dialogue, seed, and selected SDXL checkpoint; **SDXL + IP-Adapter
 identity** reuses the shot's cast reference when one is available. The resulting still,
 prompt, seed, reference path, ComfyUI prompt id, and orchestration job are saved with
 the shot and appear in the episode contact sheet. Editing the shot direction clears the
 old planning frame so a stale still cannot be mistaken for current coverage.
-Use **Save still settings** in Cast library to keep the ComfyUI endpoint, checkpoint,
+Use **Save still settings** in Characters to keep the ComfyUI endpoint, checkpoint,
 and identity method with the episode; those settings return automatically when the
 episode or a template-derived next episode opens.
 
-Story & Queue includes a **Location and prop continuity library**. Save reusable
+Create includes a **Location and prop continuity library**. Save reusable
 places and story objects with reference images, descriptions, and continuity notes,
-then assign them to a shot from Cinema. The saved world direction is added to both
+then assign them to a shot from Review. The saved world direction is added to both
 the Wan2GP preset and the ComfyUI storyboard prompt, and is included in the delivery
 manifest. Applying a changed asset marks the shot for a fresh take and clears its
 stale storyboard still while preserving the previous take in history. The nested
@@ -81,7 +88,7 @@ stale storyboard still while preserving the previous take in history. The nested
 shared prop set to every shot in a scene, keeps old takes for comparison, and shows
 a scene continuity board before the render queue runs.
 
-The Cast library also includes a **Voice lab** backed by Qwen3-TTS. Choose
+Characters also includes a **Voice lab** backed by Qwen3-TTS. Choose
 **Voice design** to create a reusable character voice from a written description,
 or **Voice clone** when you have permission to use a reference recording and its
 transcript. Point the model field at a local Qwen3-TTS model directory; Drama
@@ -90,14 +97,14 @@ explicit opt-in. Generated WAV files, model choice, language, voice direction,
 reference metadata, sample rate, and orchestration job are saved with the episode
 so dialogue can be reproduced later.
 
-Cinema also includes an **Episode AI review pass** backed by the local
+Review also includes an **Episode AI review pass** backed by the local
 Qwen3.8-27B vision model. Preflight lists every rendered shot in cut order;
 the pass reviews one representative frame at a time, saves the review and a
 fingerprint of the reviewed video, and can be paused, resumed, or stopped
 without losing completed reviews. A later render invalidates that fingerprint,
 so a review from an older take cannot silently stand in for the current cut.
 
-The Episode & export tab also includes an **AI editorial cut plan**. The local
+Export also includes an **AI editorial cut plan**. The local
 writer compares rendered shot direction, dialogue, saved visual reviews, and
 media facts, then proposes Keep, Maybe, or Reject decisions with reasons. The
 plan is review-only until you explicitly apply it; applying it changes only
@@ -111,13 +118,13 @@ the selected track, and the episode assembler pads or trims it to the measured
 shot duration before concatenating the cut. Changing the line or speaker clears
 the old assignment so a previous take cannot be exported by accident.
 
-For an episode-wide pass, open **Story & Queue → Dialogue audio pass**. Run its
+For an episode-wide pass, open **Create → Dialogue audio pass**. Run its
 preflight to find unassigned speakers or missing cast voices, then generate the
 lines in cut order. Existing WAVs are skipped, each new line is recorded as its
 own Qwen3-TTS orchestration job, and **Missing line audio only** resumes a stopped
 or recovered pass without repeating completed work.
 
-For delivery, **Episode & export → Supervised production pipeline** sequences
+For delivery, **Export → Supervised production pipeline** sequences
 queue preflight, the optional dialogue pass, supervised shot rendering, and
 FFmpeg assembly. It records a parent production run with stage results in
 **Recent batch runs**, so a stopped stage can be resumed from the corresponding
@@ -132,14 +139,14 @@ length, mixes it under the shot audio at the saved gain, and records the bed in
 the export metadata. Export preflight blocks a missing saved bed before FFmpeg
 runs.
 
-Cinema also has a **Shot sound design** lane for one local cue per shot. Save a
+Review also has a **Shot sound design** lane for one local cue per shot. Save a
 WAV, MP3, FLAC, M4A, or OGG effect with its gain and optional loop setting;
 Drama Studio stores the cue under the episode, mixes it under native LTX or
 Qwen3-TTS audio during export, shows it in the shot board, and writes it into
 the delivery manifest. Missing cues block export rather than being silently
 skipped.
 
-The same Cinema panel includes **Speech review · Whisper**. After a take is
+The same Review panel includes **Speech review · Whisper**. After a take is
 rendered, point the model field at a local Whisper large-v3-turbo directory and
 transcribe the selected take. Downloads are blocked unless explicitly enabled.
 Drama Studio saves the transcript, detected language, segment timing, model
@@ -185,12 +192,12 @@ from the app folder. It writes `outputs/model-setup-report.json` and
 The LTX provider check verifies the complete Distilled NVFP4 checkpoint set,
 including its video transformer, connectors, projection, VAEs, and vocoder.
 
-The **Overview** tab is the episode control room. It shows screenplay, cast/reference,
+**Home** is the episode control room. It shows screenplay, cast/reference,
 coverage, review, and export readiness in one place, then gives the next production
-step that is blocking the cut. Use **Refresh overview** after a long batch or review
-session when you want to re-check the project health without changing tabs.
+step that is blocking the cut. Home refreshes automatically after long batch and
+review sessions.
 
-The Overview also includes a **Provider readiness benchmark**. It probes every enabled
+**Settings & diagnostics** includes a **Provider readiness benchmark**. It probes every enabled
 model adapter and the FFmpeg assembly layer without starting a generation, then saves
 `benchmarks/provider-benchmark-report.json` and `.md` inside the episode. The report
 records exact model IDs, endpoints, probe latency, GPU snapshot, and any blocked
@@ -217,12 +224,12 @@ reference-asset fingerprints, exact render settings, storyboard provenance,
 audio/voice assignments, and orchestration job ID. A final handoff therefore
 retains the evidence needed to reproduce or audit every included shot.
 
-The same tab includes a persistent **Production workflow map** and a live SVG
+Settings & diagnostics also includes a persistent **Production workflow map** and a live SVG
 workflow canvas. They follow the episode's saved records and preflight gates
 through Plan, Cast, Storyboard, Voices, Render, Review, Edit, and Export. Each
 stage shows its evidence and the next action; the map is saved as
 `edit/workflow-map.png` so it survives restarts and project backups, while the
-canvas refreshes in the Overview control room as the queue changes.
+canvas refreshes as the queue changes.
 The adjacent **Stage-to-model handoff** table shows the exact local provider,
 runtime, readiness state, and switching behavior for every stage, including the
 LTX video renderer, ComfyUI image tools, Qwen3-TTS, LM Studio review, and FFmpeg.
@@ -252,28 +259,28 @@ selected episode's cast reference board, voice labels, render workflow, camera
 presets, visual bible, and location/prop continuity library into the new episode.
 The screenplay, story plan, and shot queue stay empty so
 the next episode starts clean while visual continuity remains available immediately.
-The Overview tab also includes a **Series library** with season/episode codes, render
+Home also includes a **Series library** with season/episode codes, render
 and cut readiness, planned minutes, template source, and the last update time so a
 multi-episode production can be reviewed from one slate.
 Use **Create next episode from selected** to increment the episode number and carry
 the current series library forward without re-entering the template settings.
-The same Overview surface includes **Local renderer readiness**. Use **Check renderer**
+Settings & diagnostics also includes **Local renderer readiness**. Use **Run system check**
 to verify the configured LTX runtime, Python environment, Wan2GP entrypoint, drama
 configuration, FFmpeg, and NVIDIA GPU probe before starting a long render. It checks
 the paths without loading the video model.
 
-Cinema also has a **Render preflight** for the selected shot. It checks the runtime,
+Review also has a **Render preflight** for the selected shot. It checks the runtime,
 free disk space, saved direction, cast links, reference files, and dialogue speaker
 before GPU work begins. Blocked checks stop the render with a specific repair message.
 Completed takes are inspected with the local FFprobe binary and retain measured
 duration, dimensions, codecs, file size, and audio presence in the episode record.
 Dialogue renders without an audio stream are marked as errors instead of being
 silently accepted into the cut.
-The Cinema screening room surfaces those facts for the selected take, including its
+The Review screening room surfaces those facts for the selected take, including its
 seed and render time, so review decisions can be made against the actual output.
 The episode shot board also summarizes audio presence, resolution, and take review
 state for every shot, while older shots without inspection metadata remain readable.
-Cinema also shows a compact **Visual shot strip** beside the board. It keeps active
+Review also shows a compact **Visual shot strip** beside the board. It keeps active
 shots in cut order, displays saved storyboard or review evidence when available,
 and surfaces duration, cut inclusion, dialogue, and take rating without opening
 each editor card.
@@ -290,7 +297,7 @@ Renderer failures are translated into a next action in the activity status. GPU
 memory errors recommend 512×288 and profile 4; missing ComfyUI, LM Studio, FFmpeg,
 and media verification errors point to the exact local service or repair step.
 
-The **Story & Queue** tab is the episode-level starting point. Create or refresh a
+**Create** is the episode-level starting point. Create or refresh a
 twelve-beat story plan from the premise, review the beat summaries, and draft an
 ordered queue. Choose **Scaffold** for three reviewable shots per beat, **Expanded**
 for six, or **Target coverage** to create enough five-second placeholders to roughly
@@ -340,7 +347,7 @@ The **Screenplay workspace** accepts a local screenplay draft, parses convention
 `INT.`/`EXT.` scene headings and uppercase character cues into scene cards, and
 keeps that parse in the episode record. **Create draft shots from screenplay**
 turns those cards into editable establishing, dialogue, and reaction coverage;
-the shots remain drafts until you review and generate them in Cinema.
+the shots remain drafts until you review and generate them in Review.
 When LM Studio is available, **Draft screenplay with local AI** creates a compact
 opening sequence from the episode premise and fills the editor with an unsaved,
 parsed draft. Review and revise the text, then use **Save & parse screenplay** to
@@ -373,7 +380,7 @@ Every successful episode export also writes `exports/delivery-manifest.json`.
 It contains the included shot order and timeline, source and assembled media
 paths, prompts, seeds, references, dialogue choices, review decisions, media
 facts, workflow settings, and SHA-256 hashes for the handoff files. The
-manifest is available beside the exported episode in the Episode & export tab
+manifest is available beside the exported episode in Export
 and travels with project backups.
 Use **Create delivery package** after export to create a compact ZIP containing
 the final video, the manifest, subtitles when present, and a `DELIVERY-INFO.txt`
@@ -392,7 +399,7 @@ fade-to-black at the boundary during assembly; hard cuts remain the default.
 A duration edit archives the current rendered take and returns the shot to draft
 so the next render matches the new cut; order, inclusion, and transition edits
 are safe to make without re-rendering.
-Use **Queued shot to edit in Cinema** to load a queue item into the shot editor
+Use **Queued shot to edit in Review** to load a queue item into the shot inspector
 before you revise its camera direction, dialogue, reference, seed, or duration.
 The beat table is editable in place; save beat titles, summaries, and planned
 lengths before drafting the queue. Cinema also stores continuity notes on each
@@ -406,7 +413,7 @@ local LM Studio endpoint. It checks the saved visual bible, cast, screenplay,
 and shot queue for wardrobe, prop, eyeline, geography, emotional-state, and
 speaker-continuity risks, then returns shot-specific fixes without changing the
 episode. Keep the deterministic continuity check as the final render gate.
-In the Cinema screening room, **AI visual review · Qwen3.8-27B** sends a
+In the Review screening room, **AI visual review · Qwen3.8-27B** sends a
 midpoint frame from the selected take to the configured local LM Studio vision
 model. Choose a focus for continuity/performance, composition/identity, or
 lip-sync/audio cues. The structured score, strengths, issues, representative
@@ -429,14 +436,14 @@ also type a model id manually when the server does not advertise one.
 **Draft queued shots with local AI** applies the same local editor to untouched
 draft placeholders, filling action, one spoken line, and continuity notes without
 rendering. Saved or rendered shots are left unchanged.
-The Cinema editor uses the same endpoint for **Draft shot with local AI**. It
+The Review shot inspector uses the same endpoint for **Draft shot with local AI**. It
 fills action, one spoken line, and continuity notes for review; it never saves or
 renders until you press **Save shot**.
-Use **Episode visual bible** in Story & Queue to save the production identity for
+Use **Episode visual bible** in Create to save the production identity for
 the episode: tone, palette and production design, camera language, and continuity
 rules. Saving it refreshes every queued preset, so future renders carry the same
 style context without changing existing takes or promoting draft shots.
-Cinema shots can include multiple saved cast members. Select every adult visible
+Review shots can include multiple saved cast members. Select every adult visible
 in the shot; their appearance and voice directions are carried into the local
 preset, while the first selected member supplies the primary voice continuity
 label and starting reference. Existing single-character episodes continue to
@@ -448,7 +455,7 @@ Use **Include in episode cut** to keep an alternate or coverage shot in the
 project without assembling it into the episode. Export and subtitle timing use
 only included shots, and the export record stores the exact included shot ids.
 
-Episode & export includes saved render settings. Use 768×448/profile 5 for the
+Export includes saved render settings. Use 768×448/profile 5 for the
 normal RTX 5060 preset; save 512×288/profile 4 when the GPU needs the lower-memory
 path. The selected resolution, profile, and step count are stored with the episode.
 Delivery profiles produce a repeatable source-resolution master, YouTube landscape
@@ -462,7 +469,7 @@ or missing video, failed media inspection, dialogue without an audio stream, and
 available workspace space. Missing inspection facts on older takes are reported
 as warnings so existing projects remain exportable; hard blockers stop the
 export button before FFmpeg runs.
-Use **Story & Queue → AI storyboard pass** to preflight ComfyUI and generate
+Use **Create → AI storyboard pass** to preflight ComfyUI and generate
 planning stills in cut order for missing shots, all active shots, or the included
 cut. The pass is serialized through the same GPU-safe orchestrator, records a
 recoverable batch run, and supports pause, resume, and safe stop between stills.
@@ -522,7 +529,7 @@ for a fresh composition, **Duplicate shot** for a variation with a new seed, and
 **Move earlier / Move later** to set the episode's cut order. A duplicate starts
 as a draft and must be generated before export.
 
-For longer episodes, use **Find shot** in Cinema to search by shot id, scene,
+For longer episodes, use **Find shot** in Review to search by shot id, scene,
 shot type, or dialogue. The **Scene** navigator narrows the browser to one scene
 while preserving the search and status filters, and **Show** can narrow the picker
 to shots that still need rendering, completed shots, errors, or archived coverage.
@@ -544,14 +551,14 @@ trail.
 
 Choose an entry in **Takes** to preview it, then click **Use this take in the
 episode** to include it in the cut. This also restores that take's saved dialogue,
-direction, and duration. In **Cast library**, select a saved character to edit
+direction, and duration. In **Characters**, select a saved character to edit
 their appearance, primary reference, additional angles/wardrobe references, or
 voice direction; renaming keeps existing shot links. The reference board travels
 with project backups.
 
 **Studio activity** reports elapsed time during generation, including model
 loading. Keep the studio running until generation finishes. Only one generation
-can run at a time. Use **Episode & export** to assemble all completed shots.
+can run at a time. Use **Export** to assemble all completed shots.
 Choose **Attach subtitle track** for editable captions in a video player,
 **Burn in subtitles** for a captioned master suitable for Shorts and social
 uploads, or **No subtitles** for a clean picture master.
@@ -567,8 +574,8 @@ scene coverage, and continuity drafting with episode-saved model selection, an
 episode visual bible, reversible shot archiving, saved render presets,
 continuity checks, episode assembly, a live SVG workflow canvas that makes
 the Plan → Cast → Storyboard → Voices → Render → Review → Edit → Export handoffs
-visible from the Overview tab. Guaranteed voice identity remains future quality
-work; Cinema now includes a reproducible full-frame camera viewfinder estimate
+visible from Settings & diagnostics. Guaranteed voice identity remains future quality
+work; Review now includes a reproducible full-frame camera viewfinder estimate
 for lens, field of view, focus, aperture, framing, height, lighting, and movement.
 The old twelve-beat scaffold is a template, not an AI-written hour-long script.
 

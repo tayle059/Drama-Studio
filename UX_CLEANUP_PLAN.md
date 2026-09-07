@@ -300,9 +300,20 @@ without instructions from the developer.
 - Existing projects open without data loss and retain their current media.
 - The complete test suite continues to pass throughout the migration.
 
-## Immediate build target
+## Current implementation status
 
-Implement Phase 1 first. It delivers the largest usability gain without
-changing the working generation pipeline: a clear Home screen, one next action,
-automatic refresh, a shared job bar, diagnostics moved out of the creative
-path, and export controls contained in the Export workspace.
+Phase 1 is implemented in version 0.99.12:
+
+- Home presents one next action and a five-stage creative progress rail.
+- Recent work uses episode cards instead of a dense data table.
+- One persistent job bar reports saved, working, and attention states.
+- Model health, benchmarks, provider handoff, and raw job history live in
+  Settings & diagnostics.
+- Export controls render only inside Export.
+- Creative tabs use Home, Create, Review, Characters, and Export language.
+- Manual refresh controls are hidden from the normal creative workflow and
+  Home updates automatically.
+
+The next build target is Phase 2: combine the current beats, screenplay,
+coverage, cast extraction, visual bible, and shot-direction controls into one
+recoverable **Build episode plan** workflow with an editable approval package.

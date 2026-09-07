@@ -1679,7 +1679,7 @@ Then who did?
     def test_queue_shot_loads_into_cinema_editor(self):
         app.core.add_shot(self.project, 'first', 'Kitchen', 'dialogue', 'Wait.')
         status, selection = app.open_queue_shot('test', 'first')
-        self.assertIn('loaded into the Cinema editor', status)
+        self.assertIn('loaded into the shot inspector', status)
         self.assertEqual(selection.value, 'first')
 
     def test_story_plan_edits_persist_and_refresh_markdown(self):
@@ -2368,7 +2368,7 @@ MARA follows him outside, holding the unopened envelope.'''
         markdown, rows, next_step = app.dashboard('test')
         self.assertIn('1/2 rendered', markdown)
         self.assertIn('1 Keep', markdown)
-        self.assertTrue(any(row[0] == 'Cast library' and '1 reference image' in row[2] for row in rows))
+        self.assertTrue(any(row[0] == 'Characters' and '1 reference image' in row[2] for row in rows))
         self.assertTrue(any(row[0] == 'Episode export' and row[1] == 'Waiting on cut' for row in rows))
         self.assertIn('render 1 included shot', next_step)
 
@@ -2381,6 +2381,36 @@ MARA follows him outside, holding the unopened envelope.'''
     def test_dashboard_resolves_transient_empty_selection_to_startup_episode(self):
         markdown, _, _ = app.dashboard(None)
         self.assertIn('Production dashboard · Test', markdown)
+
+    def test_home_view_has_one_creative_next_action_without_provider_details(self):
+        summary, action, stages = app.home_view('test')
+        self.assertEqual(action, 'Build episode plan')
+        self.assertEqual(app.next_home_workspace('test'), 'create')
+        self.assertIn('Next: Build episode plan', summary)
+        self.assertIn('Story', stages)
+        self.assertIn('Cast &amp; style', stages)
+        self.assertNotIn('LM Studio', summary + stages)
+        self.assertNotIn('ComfyUI', summary + stages)
+
+    def test_home_view_routes_ready_story_to_cast_and_style(self):
+        reference = self.root / 'mara.png'
+        Image.new('RGB', (96, 96), '#d97706').save(reference)
+        app.core.save_screenplay('test', 'INT. KITCHEN - NIGHT\n\nMARA\nI kept the letter.')
+        app.core.add_shot(self.project, 'first', 'Kitchen', 'dialogue', 'Mara waits.', dialogue='I kept it.')
+        _, action, _ = app.home_view('test')
+        self.assertEqual(action, 'Finish cast and style')
+        self.assertEqual(app.next_home_workspace('test'), 'characters')
+        app.save_cast('test', 'Mara', 'Green sweater', 'Quiet voice', str(reference), voice_id='voice-mara')
+        _, action, _ = app.home_view('test')
+        self.assertEqual(action, 'Continue production')
+        self.assertEqual(app.next_home_workspace('test'), 'create')
+
+    def test_shared_job_bar_keeps_technical_model_details_out_of_default_shell(self):
+        bar = app.shared_job_bar_html('test')
+        self.assertIn('AI production is idle', bar)
+        self.assertIn('Your episode is saved', bar)
+        self.assertNotIn('LM Studio', bar)
+        self.assertNotIn('LTX', bar)
 
     def test_workflow_map_persists_stage_evidence_and_next_actions(self):
         image_path, rows, status = app.workflow_map('test')

@@ -650,7 +650,7 @@ def dashboard(value):
     )
     rows = [
         ['Screenplay', 'Ready' if scene_count else 'Needs work', f'{scene_count} scene card(s)'],
-        ['Cast library', 'Ready' if characters else 'Needs work', f'{len(characters)} character(s) · {reference_count} reference image(s)'],
+        ['Characters', 'Ready' if characters else 'Needs work', f'{len(characters)} character(s) · {reference_count} reference image(s)'],
         ['Shot coverage', 'Ready' if total else 'Needs work', f'{total} shot(s) · {rendered} rendered · {len(included)} included · {dialogue_audio_ready}/{len(dialogue_shots)} dialogue audio'],
         ['Editorial review', 'Ready' if total and ratings['Unrated'] == 0 else 'In progress', f'{ratings["Keep"]} Keep · {ratings["Maybe"]} Maybe · {ratings["Unrated"]} Unrated'],
         ['Episode export', export_status, f'{included_rendered}/{len(included)} included shots · {cut_status}'],
@@ -808,6 +808,201 @@ def workflow_canvas_html(value):
     return _workflow_canvas_html(rows, status)
 
 
+def _episode_stage_snapshot(value):
+    """Return the small creative state model used by Home.
+
+    The default experience deliberately speaks in creative stages. Provider,
+    queue, and render details remain available in Settings & diagnostics.
+    """
+    value = value or startup_episode_key()
+    if not value:
+        return {
+            'title': 'Start your first episode',
+            'subtitle': 'Describe the story you want to make. Drama Studio will build the production plan.',
+            'action': 'Start a new episode',
+            'workspace': 'home',
+            'progress': 0,
+            'stages': [
+                ('Story', False, 'Waiting'),
+                ('Cast & style', False, 'Waiting'),
+                ('Production', False, 'Waiting'),
+                ('Review', False, 'Waiting'),
+                ('Export', False, 'Waiting'),
+            ],
+        }
+
+    project, episode = load(value)
+    metadata = episode.get('metadata', {}) if isinstance(episode.get('metadata', {}), dict) else {}
+    title = str(metadata.get('title', 'Untitled episode') or 'Untitled episode')
+    script = episode.get('script', {}) if isinstance(episode.get('script', {}), dict) else {}
+    scenes = script.get('scenes', []) if isinstance(script.get('scenes', []), list) else []
+    scene_count = len(scenes) or (1 if str(script.get('text', '') or '').strip() else 0)
+    shots = sorted(
+        [item for item in episode.get('shots', []) if isinstance(item, dict) and not item.get('archived', False)],
+        key=lambda item: (item.get('order', 0), item.get('id', '')),
+    )
+    included = [item for item in shots if item.get('include_in_cut', True)]
+    rendered = [item for item in included if str(item.get('status', '') or '').casefold() == 'rendered']
+    characters = episode.get('characters', {}) if isinstance(episode.get('characters', {}), dict) else {}
+    reference_count = sum(
+        len(item.get('reference_images', []) or []) or (1 if item.get('reference_image') else 0)
+        for item in characters.values() if isinstance(item, dict)
+    )
+    unrated = sum(str(item.get('review_rating', 'Unrated') or 'Unrated') == 'Unrated' for item in shots)
+    exports = episode.get('exports', {}) if isinstance(episode.get('exports', {}), dict) else {}
+    final_video = str(exports.get('final_video', '') or '').strip()
+    exported = bool(final_video and (project / final_video).is_file())
+
+    story_ready = bool(scene_count and shots)
+    cast_ready = bool(characters and reference_count)
+    production_ready = bool(included and len(rendered) == len(included))
+    review_ready = bool(shots and unrated == 0)
+    stages = [
+        ('Story', story_ready, f'{scene_count} scene(s) · {len(shots)} shot(s)'),
+        ('Cast & style', cast_ready, f'{len(characters)} character(s) · {reference_count} reference(s)'),
+        ('Production', production_ready, f'{len(rendered)}/{len(included)} shots ready'),
+        ('Review', review_ready, 'All shots reviewed' if review_ready else f'{unrated} decision(s) left'),
+        ('Export', exported, 'Delivery ready' if exported else 'Waiting for approved cut'),
+    ]
+
+    if not story_ready:
+        action, workspace = 'Build episode plan', 'create'
+        subtitle = 'Turn the premise into a screenplay, cast list, and shot plan.'
+    elif not cast_ready:
+        action, workspace = 'Finish cast and style', 'characters'
+        subtitle = 'Approve character references and the visual identity before rendering.'
+    elif not production_ready:
+        remaining = max(0, len(included) - len(rendered))
+        action, workspace = 'Continue production', 'create'
+        subtitle = f'{remaining} included shot(s) still need a finished take.'
+    elif not review_ready:
+        action, workspace = 'Review the episode', 'review'
+        subtitle = f'Review {unrated} remaining shot decision(s), then approve the cut.'
+    elif not exported:
+        action, workspace = 'Export episode', 'export'
+        subtitle = 'The cut is ready for the YouTube delivery package.'
+    else:
+        action, workspace = 'Open finished episode', 'export'
+        subtitle = 'The latest delivery is ready. You can review it or create the next episode.'
+
+    ready_count = sum(1 for _, ready, _ in stages if ready)
+    return {
+        'title': title,
+        'subtitle': subtitle,
+        'action': action,
+        'workspace': workspace,
+        'progress': int(round(ready_count / len(stages) * 100)),
+        'stages': stages,
+    }
+
+
+def home_view(value):
+    """Render the simplified Home summary, action label, and stage rail."""
+    state = _episode_stage_snapshot(value)
+    title = html.escape(str(state['title']))
+    subtitle = html.escape(str(state['subtitle']))
+    action = html.escape(str(state['action']))
+    progress = int(state['progress'])
+    summary = (
+        '<section class="home-hero">'
+        '<div class="home-kicker">YOUR CURRENT EPISODE</div>'
+        f'<h2>{title}</h2>'
+        f'<div class="home-next">Next: {action}</div>'
+        f'<p>{subtitle}</p>'
+        f'<div class="home-meter" aria-label="Episode progress {progress} percent">'
+        f'<span style="width:{progress}%"></span></div>'
+        f'<div class="home-percent">{progress}% through the creative workflow</div>'
+        '</section>'
+    )
+    stage_cards = []
+    for name, ready, detail in state['stages']:
+        stage_cards.append(
+            f'<div class="home-stage {"is-ready" if ready else "is-waiting"}">'
+            f'<span class="home-stage-mark">{"✓" if ready else "·"}</span>'
+            f'<div><strong>{html.escape(str(name))}</strong>'
+            f'<small>{html.escape(str(detail))}</small></div></div>'
+        )
+    stage_rail = '<div class="home-stage-rail">' + ''.join(stage_cards) + '</div>'
+    return summary, str(state['action']), stage_rail
+
+
+def next_home_workspace(value):
+    """Return the stable tab id for Home's single next-action button."""
+    return str(_episode_stage_snapshot(value).get('workspace', 'home'))
+
+
+def shared_job_bar_html(value):
+    """Show one persistent, plain-language status bar for all long AI work."""
+    value = value or startup_episode_key()
+    if not value:
+        return (
+            '<div class="studio-job-bar is-idle"><span class="job-dot"></span>'
+            '<div><strong>AI production is ready</strong><small>Create an episode to begin.</small></div></div>'
+        )
+    try:
+        project, episode = load(value)
+    except (OSError, ValueError, KeyError, TypeError):
+        return (
+            '<div class="studio-job-bar is-warning"><span class="job-dot"></span>'
+            '<div><strong>Episode needs attention</strong><small>Choose another episode or open diagnostics.</small></div></div>'
+        )
+
+    runs = [item for item in (episode.get('batch_runs', []) or []) if isinstance(item, dict)]
+    active_states = {'running', 'resumed', 'pausing', 'paused', 'stopping'}
+    active_run = next(
+        (item for item in reversed(runs) if str(item.get('status', '') or '').casefold() in active_states),
+        None,
+    )
+    jobs = ORCHESTRATOR.list_jobs(project)[:25]
+    active_job = next(
+        (item for item in jobs if str(item.get('status', '') or '').casefold() in {'queued', 'running', 'retrying'}),
+        None,
+    )
+
+    if active_run:
+        raw_stage = str(active_run.get('stage', '') or active_run.get('kind', 'production')).replace('_', ' ').strip()
+        stage = raw_stage.title() or 'Production'
+        current = str(active_run.get('current_shot', '') or active_run.get('current_item', '') or '').strip()
+        targets = active_run.get('shot_ids', []) or active_run.get('item_ids', []) or []
+        completed = active_run.get('completed_shots', []) or active_run.get('completed_items', []) or []
+        total = len(targets)
+        done = len(completed)
+        percent = int(round(done / total * 100)) if total else 10
+        state = str(active_run.get('status', 'running') or 'running').replace('_', ' ').title()
+        detail = f'{done}/{total} complete' if total else state
+        if current:
+            detail += f' · {current}'
+        return (
+            '<div class="studio-job-bar is-working"><span class="job-dot"></span>'
+            f'<div class="job-copy"><strong>{html.escape(stage)}</strong><small>{html.escape(detail)}</small></div>'
+            f'<div class="job-meter"><span style="width:{max(4, min(100, percent))}%"></span></div>'
+            f'<span class="job-state">{html.escape(state)}</span></div>'
+        )
+    if active_job:
+        kind = str(active_job.get('kind', 'AI task') or 'AI task').replace('_', ' ').title()
+        detail = str(active_job.get('message', '') or 'The current AI task is running locally.')
+        return (
+            '<div class="studio-job-bar is-working"><span class="job-dot"></span>'
+            f'<div class="job-copy"><strong>{html.escape(kind)}</strong><small>{html.escape(detail)}</small></div>'
+            '<div class="job-meter"><span style="width:18%"></span></div><span class="job-state">Working</span></div>'
+        )
+
+    latest_run = runs[-1] if runs else None
+    if latest_run and str(latest_run.get('status', '') or '').casefold() in {'failed', 'interrupted'}:
+        message = str(latest_run.get('error', '') or latest_run.get('message', '') or 'Open diagnostics for the recovery action.')
+        return (
+            '<div class="studio-job-bar is-warning"><span class="job-dot"></span>'
+            '<div class="job-copy"><strong>Production needs attention</strong>'
+            f'<small>{html.escape(message[:180])}</small></div><span class="job-state">Fix available</span></div>'
+        )
+    return (
+        '<div class="studio-job-bar is-idle"><span class="job-dot"></span>'
+        '<div class="job-copy"><strong>AI production is idle</strong>'
+        '<small>Your episode is saved. Use the highlighted next action when you are ready.</small></div>'
+        '<span class="job-state">Ready</span></div>'
+    )
+
+
 def _shot_strip_thumbnail(project, shot):
     """Return a small embedded storyboard/review frame for a shot card."""
     candidates = []
@@ -921,6 +1116,27 @@ def episode_library(value=None):
     rows.sort(key=lambda row: (int(row[0][1:3]), int(row[0][4:6]), str(row[1]).casefold()))
     ready = sum(row[2] in {'Ready', 'Active'} and row[4].split('/')[0] == row[4].split('/')[1] and row[4] != '0/0' for row in rows)
     return rows, f'{len(rows)} episode(s) in the series library · {ready} cut-ready.'
+
+
+def episode_library_cards_html(value=None):
+    """Render recent work as calm read-only cards instead of a dense table."""
+    active = str(value or startup_episode_key() or '')
+    rows, _ = episode_library(active)
+    if not rows:
+        return '<div class="episode-card-empty">No episodes yet. Open “Start a new episode” above.</div>'
+    cards = []
+    for row in rows[-6:]:
+        code, title, status, rendered, included, runtime, _, updated = (list(row) + [''] * 8)[:8]
+        selected = str(status) == 'Active'
+        cards.append(
+            f'<article class="episode-card {"is-active" if selected else ""}">'
+            f'<div><span>{html.escape(str(code))}</span><strong>{html.escape(str(title))}</strong></div>'
+            f'<b>{"Current" if selected else html.escape(str(status))}</b>'
+            f'<small>{html.escape(str(rendered))} rendered · {html.escape(str(included))} in cut · {html.escape(str(runtime))}</small>'
+            f'<time>{html.escape(str(updated))}</time>'
+            '</article>'
+        )
+    return '<div class="episode-card-grid">' + ''.join(cards) + '</div>'
 
 
 def runtime_diagnostics():
@@ -1296,7 +1512,7 @@ def _replay_orchestration_operation(value, job):
                 payload.get('model', ''),
                 replay.get('focus', 'Continuity and performance'),
             )
-        raise ValueError('This visual review predates replay metadata; run visual review again from Cinema.')
+        raise ValueError('This visual review predates replay metadata; run visual review again from Review.')
     if kind == 'video_render':
         return generate(value, payload.get('shot_id', ''))
     if kind == 'shot_storyboard':
@@ -1522,7 +1738,7 @@ def draft_script_queue(value, coverage_label='Scaffold · 3 shots per beat'):
         raise ValueError('Choose an episode first.')
     coverage = QUEUE_COVERAGE.get(coverage_label, 'scaffold')
     _, created = core.draft_shots_from_script(value, coverage)
-    return f'Added {created} screenplay shot placeholders. Review each Cinema card before rendering.', queue_rows(value)
+    return f'Added {created} screenplay shot placeholders. Review each shot in Review before rendering.', queue_rows(value)
 
 
 def queue_rows(value):
@@ -2783,7 +2999,7 @@ def open_queue_shot(value, key):
         raise ValueError('That queued shot no longer exists. Refresh the studio.')
     shots = [(f'{shot["order"]:02d} · {shot["scene"]} · {shot["id"]}', shot['id'])
              for shot in sorted(ep.get('shots', []), key=lambda item: item.get('order', 0))]
-    return f'{key} loaded into the Cinema editor. Switch to Cinema to review or save it.', gr.Dropdown(choices=shots, value=key)
+    return f'{key} loaded into the shot inspector. Switch to Review to inspect or save it.', gr.Dropdown(choices=shots, value=key)
 
 
 def save_story_plan(value, rows):
@@ -3338,7 +3554,7 @@ def draft_scene_coverage_with_ai(value, scene_id, endpoint='', model=''):
     if not scene:
         raise ValueError('That screenplay scene no longer exists. Save the screenplay and refresh the scene picker.')
     if any(item.get('script_scene_id') == scene_id and item.get('coverage_source') == 'ai' for item in ep.get('shots', [])):
-        return f'AI coverage already exists for {scene.get("heading", scene_id)}. Review or duplicate those shots in Cinema before adding more.', queue_rows(value)
+        return f'AI coverage already exists for {scene.get("heading", scene_id)}. Review or duplicate those shots in Review before adding more.', queue_rows(value)
     character_map = {str(item.get('name', '')).strip().casefold(): key for key, item in ep.get('characters', {}).items()}
     scene_character_ids = [character_map[name.casefold()] for name in scene.get('characters', []) if name.casefold() in character_map]
     character_text = 'No saved cast is linked to this scene yet.'
@@ -3412,7 +3628,7 @@ def draft_scene_coverage_with_ai(value, scene_id, endpoint='', model=''):
         shot['status'] = 'draft'
         core.save_episode(path, ep)
         created += 1
-    return f'Local AI created {created} tailored shots for {scene.get("heading", scene_id)}. Review them in Cinema before rendering.', queue_rows(value)
+    return f'Local AI created {created} tailored shots for {scene.get("heading", scene_id)}. Review them in Review before rendering.', queue_rows(value)
 
 
 def _ai_coverage_candidates(value):
@@ -3668,7 +3884,7 @@ def draft_queue_with_ai(value, endpoint, model=''):
     if failures:
         status = f'Local AI drafted {drafted}/{len(pending)} untouched shots. Review the completed drafts; failures: ' + '; '.join(failures[:3])
     else:
-        status = f'Local AI drafted {drafted} queue shots locally. Review each Cinema card, then save before rendering.'
+        status = f'Local AI drafted {drafted} queue shots locally. Review each shot, then save before rendering.'
     return status, story_plan_text(value), queue_rows(value), plan_rows(value)
 
 
@@ -4671,7 +4887,7 @@ def generate_shot_storyboard(value, selected, endpoint='http://127.0.0.1:8188', 
     endpoint = str(endpoint or 'http://127.0.0.1:8188').strip().rstrip('/')
     checkpoint = str(checkpoint or '').strip()
     if not checkpoint:
-        raise ValueError('Discover or enter an SDXL checkpoint in Cast library first.')
+        raise ValueError('Open Characters and discover or enter an SDXL checkpoint first.')
     prompt, negative_prompt = _shot_storyboard_prompt(episode, shot)
     requested_mode = str(identity_mode or 'SDXL baseline').strip().lower()
     use_ipadapter = 'ip-adapter' in requested_mode or 'ipadapter' in requested_mode
@@ -4874,7 +5090,7 @@ def storyboard_preflight(value, scope='Missing storyboard stills', endpoint='htt
             detail = provider_error
         elif not checkpoint:
             result = 'Blocked'
-            detail = 'Discover or enter an SDXL checkpoint in Cast library first.'
+            detail = 'Open Characters and discover or enter an SDXL checkpoint first.'
         elif identity_required and _character_reference_path(project, episode, shot) is None:
             result = 'Blocked'
             detail = f'{identity_mode} needs a saved cast reference for this shot.'
@@ -5342,7 +5558,7 @@ def _dialogue_audio_context(project, episode, shot):
         references = character.get('voice_references') or []
         voice_record = references[-1] if references and isinstance(references[-1], dict) else None
     if not isinstance(voice_record, dict):
-        raise ValueError('Generate a Qwen3-TTS voice for this character in Cast library first.')
+        raise ValueError('Open Characters and generate a Qwen3-TTS voice for this character first.')
     origin = str(voice_record.get('origin', '') or '').lower()
     is_clone = 'clone' in origin or bool(voice_record.get('reference_audio'))
     registry_id = str(voice_record.get('model_id', '') or '').strip()
@@ -7369,9 +7585,18 @@ def production_pipeline_live(
 
 
 def build_ui():
-    css = '''.gradio-container {max-width:1440px!important} #masthead {padding:24px 4px 16px}
-    #masthead h1 {font-size:34px;letter-spacing:-1px} #masthead p {color:#9ca3af}
-    .primary {font-weight:700!important} footer {display:none!important}'''
+    css = '''.gradio-container {max-width:1440px!important} #masthead {padding:20px 4px 8px}
+    #masthead h1 {font-size:32px;letter-spacing:-1px;margin-bottom:2px} #masthead p {color:#9ca3af}
+    .primary {font-weight:700!important} footer {display:none!important}
+    .home-hero {padding:28px;border:1px solid #334155;border-radius:18px;background:linear-gradient(135deg,#111827,#172033);box-shadow:0 18px 50px rgba(2,6,23,.2)}
+    .home-kicker {font-size:11px;font-weight:800;letter-spacing:.14em;color:#f59e0b;margin-bottom:8px}
+    .home-hero h2 {font-size:30px;line-height:1.1;margin:0;color:#f8fafc}.home-next {font-size:18px;font-weight:750;color:#fbbf24;margin-top:14px}.home-hero p {color:#cbd5e1;margin:6px 0 18px}
+    .home-meter,.job-meter {height:7px;border-radius:999px;background:#334155;overflow:hidden}.home-meter span,.job-meter span {height:100%;display:block;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#fbbf24)}
+    .home-percent {font-size:11px;color:#94a3b8;margin-top:7px}.home-stage-rail {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0 20px}
+    .home-stage {display:flex;gap:9px;align-items:center;border:1px solid #334155;border-radius:12px;background:#111827;padding:12px;color:#cbd5e1}.home-stage.is-ready {border-color:#166534;background:#10251a}.home-stage-mark {display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#334155;font-weight:800}.home-stage.is-ready .home-stage-mark {background:#166534;color:#86efac}.home-stage strong,.home-stage small {display:block}.home-stage small {font-size:10px;color:#94a3b8;margin-top:2px}
+    .studio-job-bar {display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #334155;border-radius:13px;background:#111827;margin:0 0 10px;color:#e2e8f0}.studio-job-bar .job-dot {width:9px;height:9px;border-radius:50%;background:#64748b;flex:0 0 auto}.studio-job-bar.is-working .job-dot {background:#f59e0b;box-shadow:0 0 0 5px rgba(245,158,11,.12)}.studio-job-bar.is-warning .job-dot {background:#fb7185}.job-copy {min-width:220px;flex:1}.job-copy strong,.job-copy small {display:block}.job-copy small {font-size:11px;color:#94a3b8;margin-top:2px}.studio-job-bar .job-meter {width:min(260px,28vw)}.job-state {font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em}
+    .episode-card-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:10px}.episode-card {display:grid;gap:9px;padding:15px;border:1px solid #334155;border-radius:13px;background:#111827;color:#e2e8f0}.episode-card.is-active {border-color:#d97706;background:#1d1a14}.episode-card div {display:flex;align-items:center;gap:8px}.episode-card span,.episode-card b {font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#fbbf24}.episode-card strong {font-size:15px}.episode-card small,.episode-card time {font-size:11px;color:#94a3b8}.episode-card-empty {padding:20px;border:1px dashed #475569;border-radius:12px;color:#94a3b8}
+    @media(max-width:800px){.home-stage-rail{grid-template-columns:1fr 1fr}.home-stage:last-child{grid-column:1/-1}.studio-job-bar .job-meter{display:none}}'''
     theme = gr.themes.Soft(primary_hue='amber', neutral_hue='slate')
     with gr.Blocks(title='Drama Studio • Personal cinema', theme=theme, css=css) as app:
         active = gr.State(None)
@@ -7379,9 +7604,12 @@ def build_ui():
         startup_value = episode_choices[0][1] if episode_choices else None
         startup_episode = gr.State(startup_value)
         startup_dashboard, startup_rows, startup_next = dashboard(startup_value)
+        startup_home_summary, startup_home_action, startup_home_stages = home_view(startup_value)
+        startup_job_bar = shared_job_bar_html(startup_value)
         startup_workflow_image, startup_workflow_rows, startup_workflow_status = workflow_map(startup_value)
         startup_workflow_canvas = _workflow_canvas_html(startup_workflow_rows, startup_workflow_status)
         startup_library_rows, startup_library_status = episode_library(startup_value)
+        startup_library_cards = episode_library_cards_html(startup_value)
         startup_runtime_rows, startup_runtime_status = runtime_diagnostics()
         startup_benchmark_rows, startup_benchmark_status = benchmark_snapshot(startup_value)
         startup_provider_benchmark_rows, startup_provider_benchmark_status = provider_benchmark_snapshot(startup_value)
@@ -7389,12 +7617,13 @@ def build_ui():
         startup_handoff_rows, startup_handoff_status = orchestration_handoff_rows(startup_value)
         startup_orchestration_jobs, startup_orchestration_job_status = orchestration_job_rows(startup_value)
         startup_orchestration_job_choices = orchestration_job_choices(startup_value)
-        gr.Markdown('# DRAMA STUDIO\nYour cast. Your story. Your cinema.  ·  Local LTX-2.5 video + voice', elem_id='masthead')
+        gr.Markdown('# DRAMA STUDIO\nYour local AI showrunner', elem_id='masthead')
+        job_bar = gr.HTML(value=startup_job_bar, elem_id='studio-job-status')
         with gr.Row():
-            project = gr.Dropdown(choices=episode_choices, value=episode_choices[0][1] if episode_choices else None, label='Episode', scale=3)
-            refresh = gr.Button('Refresh studio', scale=1)
-        status = gr.Textbox(label='Studio activity', interactive=False, value=episode_status(startup_value) if startup_value else 'Choose an episode or create one below.')
-        with gr.Accordion('New episode', open=not bool(choices())):
+            project = gr.Dropdown(choices=episode_choices, value=episode_choices[0][1] if episode_choices else None, label='Current episode', scale=3)
+            refresh = gr.Button('Refresh studio', scale=1, visible=False)
+        status = gr.Textbox(label='Studio activity', interactive=False, value=episode_status(startup_value) if startup_value else 'Choose an episode or create one below.', visible=False)
+        with gr.Accordion('Start a new episode', open=not bool(choices())):
             title = gr.Textbox(label='Title', placeholder='The letter')
             premise = gr.Textbox(label='Premise', placeholder='What changes everything for your characters?')
             with gr.Row():
@@ -7412,116 +7641,33 @@ def build_ui():
             with gr.Row():
                 import_upload = gr.File(label='Import project backup (.zip)', file_types=['.zip'], type='filepath')
                 import_button = gr.Button('Import backup')
-        with gr.Tabs():
-            with gr.Tab('Overview'):
-                gr.Markdown('## Production dashboard\nUse this as the control room for the episode: check the blockers, review the cut, then move into Cinema for the next take.')
-                with gr.Row():
-                    dashboard_markdown = gr.Markdown(startup_dashboard)
-                    dashboard_next = gr.Textbox(label='Next production step', value=startup_next, interactive=False, scale=1)
-                dashboard_table = gr.Dataframe(
-                    value=startup_rows,
-                    headers=['Area', 'Status', 'Details'],
-                    interactive=False,
-                    type='array',
-                    label='Production readiness',
-                )
-                gr.Markdown('### Production workflow map\nThe map follows the same saved episode records and preflight gates as the queue, so it shows where the next production decision belongs.')
-                with gr.Row():
-                    workflow_map_status = gr.Textbox(label='Workflow status', value=startup_workflow_status, interactive=False, scale=3)
-                    refresh_workflow_map_button = gr.Button('Refresh workflow map', scale=1)
-                workflow_map_image = gr.Image(label='Production workflow', value=startup_workflow_image, type='filepath', interactive=False, height=300)
-                workflow_canvas = gr.HTML(value=startup_workflow_canvas)
-                workflow_map_table = gr.Dataframe(
-                    value=startup_workflow_rows,
-                    headers=['Stage', 'Status', 'Evidence', 'Next action'],
-                    interactive=False,
-                    type='array',
-                    label='Workflow stages',
-                )
-                gr.Markdown('### Series library')
-                with gr.Row():
-                    library_status = gr.Textbox(label='Series slate', value=startup_library_status, interactive=False, scale=3)
-                    refresh_library_button = gr.Button('Refresh series library', scale=1)
+        with gr.Tabs(selected='home') as main_tabs:
+            with gr.Tab('Home', id='home'):
+                gr.Markdown('## Make your next episode\nDrama Studio keeps the technical work in the background and brings you the next creative decision.')
+                home_summary = gr.HTML(value=startup_home_summary)
+                home_continue_button = gr.Button(startup_home_action, variant='primary')
+                home_stage_rail = gr.HTML(value=startup_home_stages)
+                gr.Markdown('### Your episodes')
+                home_library_cards = gr.HTML(value=startup_library_cards)
+                library_status = gr.Textbox(label='Series slate', value=startup_library_status, interactive=False, visible=False)
+                refresh_library_button = gr.Button('Refresh series library', visible=False)
                 library_table = gr.Dataframe(
                     value=startup_library_rows,
                     headers=['Episode', 'Title', 'Status', 'Rendered', 'In cut', 'Planned minutes', 'Template', 'Updated'],
                     interactive=False,
                     type='array',
-                    label='Episodes',
+                    label='Recent episodes',
+                    visible=False,
                 )
-                gr.Markdown('### Local renderer readiness\nThese checks inspect the configured local runtime without loading the 22B video model. Fix any setup rows before starting a long render.')
-                with gr.Row():
-                    runtime_status = gr.Textbox(label='Renderer status', value=startup_runtime_status, interactive=False, scale=3)
-                    refresh_runtime_button = gr.Button('Check renderer', scale=1)
-                runtime_table = gr.Dataframe(
-                    value=startup_runtime_rows,
-                    headers=['Check', 'Status', 'Details'],
-                    interactive=False,
-                    type='array',
-                    label='Local runtime checks',
-                )
-                gr.Markdown('### Measured take benchmark\nUse this after a real local render to record FFprobe media facts, audio presence, file size, GPU snapshot, and render time in the episode. Simulated tests never populate this report.')
-                with gr.Row():
-                    benchmark_status = gr.Textbox(label='Benchmark status', value=startup_benchmark_status, interactive=False, scale=3)
-                    benchmark_button = gr.Button('Run media benchmark', scale=1)
-                benchmark_table = gr.Dataframe(
-                    value=startup_benchmark_rows,
-                    headers=['Shot', 'State', 'Render seconds', 'Duration', 'Resolution', 'Audio', 'Result'],
-                    interactive=False,
-                    type='array',
-                    label='Measured takes',
-                )
-                gr.Markdown('### Provider readiness benchmark\nProbe every enabled model adapter and the FFmpeg assembly layer without starting a generation job. The saved report records exact model IDs, endpoints, probe time, and the current GPU snapshot.')
-                with gr.Row():
-                    provider_benchmark_status = gr.Textbox(label='Provider benchmark status', value=startup_provider_benchmark_status, interactive=False, scale=3)
-                    provider_benchmark_button = gr.Button('Run provider benchmark', scale=1)
-                provider_benchmark_table = gr.Dataframe(
-                    value=startup_provider_benchmark_rows,
-                    headers=['Provider', 'Role', 'State', 'Runtime', 'Probe ms', 'Detail'],
-                    interactive=False,
-                    type='array',
-                    label='Local provider readiness',
-                )
-                gr.Markdown('### Model orchestration\nThe scheduler keeps the writing model, image tools, voices, review models, and LTX video renderer from competing for the 8GB GPU. Video and image work is serialized, and each job keeps its model, prompt, seed, settings, and output record in the episode folder.')
-                with gr.Row():
-                    orchestration_status = gr.Textbox(label='Orchestrator status', value=startup_orchestration_status, interactive=False, scale=3)
-                    refresh_orchestration_button = gr.Button('Check model scheduler', scale=1)
-                orchestration_table = gr.Dataframe(
-                    value=startup_orchestration_rows,
-                    headers=['Service', 'Status', 'Details'],
-                    interactive=False,
-                    type='array',
-                    label='Model and GPU scheduler',
-                )
-                gr.Markdown('### Stage-to-model handoff')
-                with gr.Row():
-                    handoff_status = gr.Textbox(label='Handoff status', value=startup_handoff_status, interactive=False, scale=3)
-                    refresh_handoff_button = gr.Button('Refresh handoff plan', scale=1)
-                handoff_table = gr.Dataframe(
-                    value=startup_handoff_rows,
-                    headers=['Stage', 'Model', 'Runtime', 'State', 'Switch behavior', 'Provider detail'],
-                    interactive=False,
-                    type='array',
-                    label='Production model handoff',
-                )
-                with gr.Row():
-                    orchestration_job_status = gr.Textbox(label='Provider job history', value=startup_orchestration_job_status, interactive=False, scale=3)
-                    recover_orchestration_button = gr.Button('Recover interrupted provider jobs', scale=1)
-                with gr.Row():
-                    orchestration_job_selector = gr.Dropdown(label='Selected provider job', choices=startup_orchestration_job_choices.choices, value=startup_orchestration_job_choices.value, scale=3)
-                    cancel_orchestration_button = gr.Button('Cancel selected job', scale=1)
-                    retry_orchestration_button = gr.Button('Retry selected job', scale=1)
-                orchestration_job_table = gr.Dataframe(
-                    value=startup_orchestration_jobs,
-                    headers=['Job', 'Kind', 'Role', 'Status', 'Model', 'Seconds', 'Error', 'Recovery'],
-                    interactive=False,
-                    type='array',
-                    label='Recent orchestration jobs',
-                )
-                refresh_dashboard_button = gr.Button('Refresh overview')
-            with gr.Tab('Story & Queue'):
+                # Existing callbacks continue to update these compatibility
+                # components while Home transitions to its compact view model.
+                dashboard_markdown = gr.Markdown(startup_dashboard, visible=False)
+                dashboard_next = gr.Textbox(value=startup_next, interactive=False, visible=False)
+                dashboard_table = gr.Dataframe(value=startup_rows, headers=['Area', 'Status', 'Details'], interactive=False, type='array', visible=False)
+                refresh_dashboard_button = gr.Button('Refresh overview', visible=False)
+            with gr.Tab('Create', id='create'):
                 gr.Markdown('## From premise to a renderable episode\nStart with the emotional problem, review the beats, then draft a shot queue. The queue is a set of editable placeholders; review each prompt and exact line before using GPU time.')
-                gr.Markdown('### Screenplay workspace\nPaste or write a screenplay below. Save it to parse scene headings and dialogue into reviewable scene cards, then create draft coverage from those cards. Nothing is rendered until you generate a shot in Cinema.')
+                gr.Markdown('### Screenplay workspace\nPaste or write a screenplay below. Save it to parse scene headings and dialogue into reviewable scene cards, then create draft coverage from those cards. Video generation starts only when you run the supervised production action or generate a selected shot in Review.')
                 screenplay_text = gr.Textbox(label='Episode screenplay', placeholder='INT. APARTMENT KITCHEN - NIGHT\n\nMARA\nI never sent that letter.\n\nELI watches the envelope.', lines=14)
                 with gr.Row():
                     save_screenplay_button = gr.Button('Save & parse screenplay', variant='primary')
@@ -7549,7 +7695,7 @@ def build_ui():
                     with gr.Row():
                         continuity_kind = gr.Dropdown(list(CONTINUITY_KINDS), value='Location', label='Asset type', scale=1)
                         continuity_selected = gr.Dropdown(choices=[], label='Edit saved asset', info='Clear this to create a new location or prop.', scale=2)
-                        continuity_refresh_button = gr.Button('Refresh library', scale=1)
+                        continuity_refresh_button = gr.Button('Refresh library', scale=1, visible=False)
                     with gr.Row():
                         continuity_name = gr.Textbox(label='Name', placeholder='Mara’s apartment kitchen', scale=1)
                         continuity_description = gr.Textbox(label='Description', placeholder='Narrow galley kitchen, amber practicals, worn oak table.', lines=2, scale=2)
@@ -7639,8 +7785,8 @@ def build_ui():
                     storyboard_batch_status = gr.Textbox(label='Storyboard pass', value='Run storyboard preflight before generating a planning pass.', interactive=False)
                     storyboard_preflight_table = gr.Dataframe(headers=['Shot', 'State', 'Result', 'Details'], interactive=False, type='array', label='Storyboard readiness')
                 with gr.Row():
-                    queue_shot = gr.Dropdown(choices=[], label='Queued shot to edit in Cinema', info='Pick a shot, load it, then switch to Cinema to edit its direction.')
-                    load_queue_button = gr.Button('Load in Cinema')
+                    queue_shot = gr.Dropdown(choices=[], label='Queued shot to inspect', info='Pick a shot, open it, then switch to Review for detailed direction and takes.')
+                    load_queue_button = gr.Button('Open in Review')
                 story_plan_preview = gr.Markdown('Choose an episode to begin.')
                 beat_table = gr.Dataframe(headers=['Order', 'Beat', 'Summary', 'Minutes', 'State'], interactive=True, type='array', label='Editable story beats')
                 save_beats_button = gr.Button('Save beat edits')
@@ -7653,7 +7799,7 @@ def build_ui():
                 with gr.Row():
                     check_continuity_button = gr.Button('Run continuity check')
                     ai_continuity_button = gr.Button('AI continuity review')
-            with gr.Tab('Cinema'):
+            with gr.Tab('Review', id='review'):
                 with gr.Row():
                     with gr.Column(scale=2):
                         player = gr.Video(label='Screening room', interactive=False, height=390)
@@ -7686,7 +7832,7 @@ def build_ui():
                             take_board_status = gr.Textbox(label='Take review', interactive=False, scale=2)
                         take_board = gr.Image(label='Take comparison', type='filepath', interactive=False, height=240)
                         with gr.Accordion('AI storyboard still · ComfyUI', open=False):
-                            gr.Markdown('Generate a landscape SDXL frame from the saved shot direction before using video time. The endpoint, checkpoint, and identity mode come from **Cast library → Generate a local character reference**; the still is saved with its prompt, seed, reference, and provider job.')
+                            gr.Markdown('Generate a landscape SDXL frame from the saved shot direction before using video time. The endpoint, checkpoint, and identity mode come from **Characters → Generate a local character reference**; the still is saved with its prompt, seed, reference, and provider job.')
                             with gr.Row():
                                 shot_storyboard_generate_button = gr.Button('Generate storyboard still', variant='secondary', scale=1)
                                 shot_storyboard_status = gr.Textbox(label='Storyboard still', value='Select a shot, then generate a planning frame.', interactive=False, scale=3)
@@ -7795,7 +7941,7 @@ def build_ui():
                             variant_batch_status = gr.Textbox(label='Take variant pass', value='Select a saved shot, then choose how many takes to render.', interactive=False)
                         gr.Markdown('Camera choices are prompt direction. An ending frame can guide a controlled start-to-end move. Start with short takes; character and voice consistency need review.')
                         prompt_preview = gr.Textbox(label='Saved direction', interactive=False, lines=3)
-            with gr.Tab('Cast library'):
+            with gr.Tab('Characters', id='characters'):
                 cast_selected = gr.Dropdown(choices=[], label='Edit a saved character', info='Clear the selection to add someone new.')
                 with gr.Row():
                     cast_image = gr.Image(type='filepath', sources=['upload'], label='Character reference', height=340)
@@ -7854,15 +8000,15 @@ def build_ui():
                         voice_status = gr.Textbox(label='Voice generation status', interactive=False, scale=3)
                     voice_preview = gr.Audio(label='Generated voice preview', type='filepath', interactive=False)
                 gr.Markdown('Select a character to load and edit their reference board, appearance, and voice direction. Renaming preserves their links to shots.')
-            with gr.Tab('Episode & export'):
+            with gr.Tab('Export', id='export'):
                 summary = gr.Textbox(label='Episode progress', lines=7, interactive=False)
                 gr.Markdown('The shot board defines the cut order. All shots must have a completed take. Export preflight checks the included media before assembly; subtitles use measured durations when available.')
                 with gr.Row():
-                    storyboard_button = gr.Button('Refresh storyboard')
+                    storyboard_button = gr.Button('Refresh storyboard', visible=False)
                     storyboard_status = gr.Textbox(label='Storyboard status', interactive=False)
                 storyboard = gr.Image(label='Storyboard / cut review', type='filepath', interactive=False)
                 with gr.Row():
-                    timeline_button = gr.Button('Refresh cut timeline')
+                    timeline_button = gr.Button('Refresh cut timeline', visible=False)
                     timeline_status = gr.Textbox(label='Timeline status', interactive=False)
                 timeline = gr.Image(label='Editorial cut timeline', type='filepath', interactive=False, height=300)
                 timeline_table = gr.Dataframe(
@@ -7874,7 +8020,7 @@ def build_ui():
                     label='Editable cut timeline · order, inclusion, and duration are saved to the episode',
                 )
                 with gr.Row():
-                    load_timeline_table_button = gr.Button('Reload timeline rows')
+                    load_timeline_table_button = gr.Button('Reload timeline rows', visible=False)
                     save_timeline_button = gr.Button('Save editorial changes', variant='primary')
                     timeline_table_status = gr.Textbox(label='Timeline editor', value='Change Order, Include, Duration (s), or Transition, then save.', interactive=False, scale=3)
                 with gr.Accordion('AI editorial cut plan · local writer', open=False):
@@ -7893,7 +8039,7 @@ def build_ui():
                     gr.Markdown('Every meaningful episode save keeps a compact JSON revision. Restore one to recover a previous script, shot list, cast assignment, or export setting without touching the media files.')
                     with gr.Row():
                         revision_selector = gr.Dropdown(choices=[], label='Saved episode revision', scale=3)
-                        refresh_revisions_button = gr.Button('Refresh revisions', scale=1)
+                        refresh_revisions_button = gr.Button('Refresh revisions', scale=1, visible=False)
                         restore_revision_button = gr.Button('Restore selected revision', variant='secondary', scale=1)
                     revision_status = gr.Textbox(label='Revision status', value='No revisions loaded.', interactive=False)
                 with gr.Accordion('Render settings', open=False):
@@ -7942,17 +8088,99 @@ def build_ui():
                     export_preflight_button = gr.Button('Preflight export')
                     export_preflight_status = gr.Textbox(label='Export readiness', value='Run an export check before assembling the episode.', interactive=False, scale=3)
                 export_preflight_table = gr.Dataframe(headers=['Item', 'State', 'Result', 'Details'], interactive=False, type='array', label='Export gate')
-        assemble = gr.Button('Export episode', variant='primary')
-        final = gr.Video(label='Episode screening', interactive=False)
-        download = gr.File(label='Download episode')
-        manifest_file = gr.File(label='Delivery manifest', interactive=False)
-        manifest_status = gr.Textbox(label='Handoff manifest', value='No delivery manifest yet. Export an episode to create one.', interactive=False)
-        edit_list_file = gr.File(label='Edit decision list (CSV)', interactive=False)
-        edit_list_status = gr.Textbox(label='Edit list', value='Export an episode to create a portable shot-timing CSV.', interactive=False)
-        with gr.Row():
-            delivery_package_button = gr.Button('Create delivery package')
-            delivery_package_file = gr.File(label='Download delivery package', interactive=False, scale=2)
-            delivery_package_status = gr.Textbox(label='Delivery package', value='Export an episode, then create a compact handoff ZIP.', interactive=False, scale=2)
+                assemble = gr.Button('Export episode', variant='primary')
+                final = gr.Video(label='Episode screening', interactive=False)
+                download = gr.File(label='Download episode')
+                manifest_file = gr.File(label='Delivery manifest', interactive=False)
+                manifest_status = gr.Textbox(label='Handoff manifest', value='No delivery manifest yet. Export an episode to create one.', interactive=False)
+                edit_list_file = gr.File(label='Edit decision list (CSV)', interactive=False)
+                edit_list_status = gr.Textbox(label='Edit list', value='Export an episode to create a portable shot-timing CSV.', interactive=False)
+                with gr.Row():
+                    delivery_package_button = gr.Button('Create delivery package')
+                    delivery_package_file = gr.File(label='Download delivery package', interactive=False, scale=2)
+                    delivery_package_status = gr.Textbox(label='Delivery package', value='Export an episode, then create a compact handoff ZIP.', interactive=False, scale=2)
+            with gr.Tab('Settings & diagnostics', id='settings'):
+                gr.Markdown('## Settings & diagnostics\nModel details, performance checks, and recovery tools live here so the creative workflow can stay focused.')
+                with gr.Row():
+                    system_check_button = gr.Button('Run system check', variant='primary', scale=1)
+                    settings_status = gr.Textbox(label='System status', value='The last saved checks are shown below.', interactive=False, scale=3)
+                with gr.Accordion('System readiness', open=True):
+                    runtime_status = gr.Textbox(label='Renderer status', value=startup_runtime_status, interactive=False)
+                    refresh_runtime_button = gr.Button('Check renderer', visible=False)
+                    runtime_table = gr.Dataframe(
+                        value=startup_runtime_rows,
+                        headers=['Check', 'Status', 'Details'],
+                        interactive=False,
+                        type='array',
+                        label='Local runtime checks',
+                    )
+                    provider_benchmark_status = gr.Textbox(label='Provider status', value=startup_provider_benchmark_status, interactive=False)
+                    provider_benchmark_button = gr.Button('Run provider benchmark', visible=False)
+                    provider_benchmark_table = gr.Dataframe(
+                        value=startup_provider_benchmark_rows,
+                        headers=['Provider', 'Role', 'State', 'Runtime', 'Probe ms', 'Detail'],
+                        interactive=False,
+                        type='array',
+                        label='Local provider readiness',
+                    )
+                with gr.Accordion('Episode workflow details', open=False):
+                    workflow_map_status = gr.Textbox(label='Workflow status', value=startup_workflow_status, interactive=False)
+                    refresh_workflow_map_button = gr.Button('Refresh workflow map', visible=False)
+                    workflow_map_image = gr.Image(label='Production workflow', value=startup_workflow_image, type='filepath', interactive=False, height=300)
+                    workflow_canvas = gr.HTML(value=startup_workflow_canvas)
+                    workflow_map_table = gr.Dataframe(
+                        value=startup_workflow_rows,
+                        headers=['Stage', 'Status', 'Evidence', 'Next action'],
+                        interactive=False,
+                        type='array',
+                        label='Workflow stages',
+                    )
+                with gr.Accordion('Performance benchmark', open=False):
+                    gr.Markdown('Inspect existing rendered takes and record media facts without starting a new render.')
+                    with gr.Row():
+                        benchmark_button = gr.Button('Run performance benchmark', scale=1)
+                        benchmark_status = gr.Textbox(label='Benchmark status', value=startup_benchmark_status, interactive=False, scale=3)
+                    benchmark_table = gr.Dataframe(
+                        value=startup_benchmark_rows,
+                        headers=['Shot', 'State', 'Render seconds', 'Duration', 'Resolution', 'Audio', 'Result'],
+                        interactive=False,
+                        type='array',
+                        label='Measured takes',
+                    )
+                with gr.Accordion('Advanced model details', open=False):
+                    orchestration_status = gr.Textbox(label='Orchestrator status', value=startup_orchestration_status, interactive=False)
+                    refresh_orchestration_button = gr.Button('Check model scheduler', visible=False)
+                    orchestration_table = gr.Dataframe(
+                        value=startup_orchestration_rows,
+                        headers=['Service', 'Status', 'Details'],
+                        interactive=False,
+                        type='array',
+                        label='Model and GPU scheduler',
+                    )
+                    handoff_status = gr.Textbox(label='Handoff status', value=startup_handoff_status, interactive=False)
+                    refresh_handoff_button = gr.Button('Refresh handoff plan', visible=False)
+                    handoff_table = gr.Dataframe(
+                        value=startup_handoff_rows,
+                        headers=['Stage', 'Model', 'Runtime', 'State', 'Switch behavior', 'Provider detail'],
+                        interactive=False,
+                        type='array',
+                        label='Production model handoff',
+                    )
+                with gr.Accordion('Job history and recovery', open=False):
+                    with gr.Row():
+                        orchestration_job_status = gr.Textbox(label='Provider job history', value=startup_orchestration_job_status, interactive=False, scale=3)
+                        recover_orchestration_button = gr.Button('Recover interrupted jobs', scale=1)
+                    with gr.Row():
+                        orchestration_job_selector = gr.Dropdown(label='Selected provider job', choices=startup_orchestration_job_choices.choices, value=startup_orchestration_job_choices.value, scale=3)
+                        cancel_orchestration_button = gr.Button('Cancel selected job', scale=1)
+                        retry_orchestration_button = gr.Button('Retry selected job', scale=1)
+                    orchestration_job_table = gr.Dataframe(
+                        value=startup_orchestration_jobs,
+                        headers=['Job', 'Kind', 'Role', 'Status', 'Model', 'Seconds', 'Error', 'Recovery'],
+                        interactive=False,
+                        type='array',
+                        label='Recent orchestration jobs',
+                    )
         board_outputs = [summary, table, character, selected, cast_selected, story_plan_preview, queue_table, queue_shot, beat_table, continuity_output]
         dashboard_outputs = [dashboard_markdown, dashboard_table, dashboard_next]
         workflow_outputs = [workflow_map_image, workflow_map_table, workflow_map_status]
@@ -7963,6 +8191,34 @@ def build_ui():
         orchestration_outputs = [orchestration_table, orchestration_status]
         handoff_outputs = [handoff_table, handoff_status]
         orchestration_job_outputs = [orchestration_job_table, orchestration_job_status, orchestration_job_selector]
+        home_outputs = [home_summary, home_continue_button, home_stage_rail]
+        ui_refresh_timer = gr.Timer(3.0, active=True)
+        home_continue_button.click(
+            lambda value: gr.Tabs(selected=next_home_workspace(value)),
+            project,
+            main_tabs,
+            queue=False,
+            show_progress='hidden',
+        )
+        ui_refresh_timer.tick(home_view, project, home_outputs, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
+        system_check_button.click(runtime_diagnostics, outputs=runtime_outputs).then(
+            run_provider_benchmark,
+            project,
+            provider_benchmark_outputs,
+        ).then(
+            orchestration_diagnostics,
+            project,
+            orchestration_outputs,
+        ).then(
+            orchestration_handoff_rows,
+            project,
+            handoff_outputs,
+        ).then(
+            lambda: 'System check complete. Open a section below only when you need the technical details.',
+            outputs=settings_status,
+        )
         create_button.click(guard(create), [title, premise, season_number, episode_number, target_runtime, template_episode], [project, status]).then(guard(board), [project, selected], board_outputs).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(dashboard, project, dashboard_outputs).then(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas).then(orchestration_handoff_rows, project, handoff_outputs).then(lambda: gr.Dropdown(choices=choices(), value=None), outputs=template_episode).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
         next_episode_button.click(guard(create_next_episode), project, [project, status]).then(guard(board), [project, selected], board_outputs).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(dashboard, project, dashboard_outputs).then(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas).then(orchestration_handoff_rows, project, handoff_outputs).then(lambda: gr.Dropdown(choices=choices(), value=None), outputs=template_episode).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
         import_button.click(guard(import_project_bundle), import_upload, [project, status]).then(guard(board), [project, selected], board_outputs).then(guard(episode_status), project, status).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(dashboard, project, dashboard_outputs).then(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas).then(orchestration_handoff_rows, project, handoff_outputs).then(lambda: gr.Dropdown(choices=choices(), value=None), outputs=template_episode).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
@@ -8011,6 +8267,9 @@ def build_ui():
         app.load(lambda: screenplay_scene_options(startup_episode_key()), outputs=coverage_scene)
         app.load(lambda: ai_scene_coverage_preflight(startup_episode_key(), 'http://127.0.0.1:1234', ''), outputs=[ai_coverage_preflight_table, ai_coverage_batch_status])
         app.load(lambda: ai_queue_draft_preflight(startup_episode_key(), AI_DRAFT_SCOPES[0], 'http://127.0.0.1:1234', ''), outputs=[ai_draft_preflight_table, ai_draft_batch_status])
+        project.change(home_view, project, home_outputs, queue=False, show_progress='hidden')
+        project.change(shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden')
+        project.change(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
         project.change(load_ai_settings_and_discover, project, [lmstudio_endpoint, lmstudio_model, lmstudio_status])
         project.change(cast_ai_state, project, [cast_ai_table, cast_ai_status])
         project.change(load_comfyui_settings, project, [comfy_endpoint, comfy_checkpoint, comfy_identity_mode])

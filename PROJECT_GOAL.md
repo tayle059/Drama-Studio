@@ -129,17 +129,20 @@ action and no more than two visible secondary actions.
 
 ## Current priority
 
-The immediate priority is simplifying the existing application without
-breaking its working local pipeline:
+Version 0.99.12 completed the first shell cleanup: Home has one next action,
+technical diagnostics are isolated, export is contained, and one persistent job
+bar reports AI activity. The immediate priority is now the guided story
+workflow:
 
-1. replace the current Overview with a clear Home screen and one next action;
-2. move provider tables, benchmarks, model handoff, and raw job history into
-   Settings & diagnostics;
-3. contain all export controls inside Export;
-4. replace repeated batch controls with one persistent job bar;
-5. add automatic refresh and autosave feedback;
-6. combine the existing story tools into one guided episode-plan workflow;
-7. preserve the current tested generation functions behind the new screens.
+1. combine premise, beats, screenplay, cast extraction, visual bible, coverage,
+   and shot direction behind **Build episode plan**;
+2. persist the combined run as one recoverable workflow with clear stage
+   progress;
+3. present the outputs as one editable story package;
+4. add the first creative approval record, **Approve story and continue**;
+5. keep individual writing passes available only in Advanced mode;
+6. preserve the current tested generation functions and episode data while the
+   new workflow replaces the existing Create screen.
 
 The detailed migration and acceptance criteria live in
 `UX_CLEANUP_PLAN.md`.
