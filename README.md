@@ -3,7 +3,8 @@
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
 The product direction and model-orchestration scope are recorded in
-[PROJECT_GOAL.md](PROJECT_GOAL.md).
+[PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
+cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
 The Windows launcher keeps editable episodes, generated media, caches, reports,
 and logs in the per-user `Drama Studio\\Data` folder. The installed program

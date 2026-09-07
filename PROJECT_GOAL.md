@@ -1,179 +1,145 @@
-# Drama Studio project goal
+# Drama Studio revised project goal
 
-Build Drama Studio into a packaged, professional local cinema application for
-creating hour-long episodic dramas. The application should coordinate the full
-pipeline behind one episode workspace, similar in convenience to a personal
-Higgsfield-style studio, while keeping generation local and reproducible.
+## Product promise
 
-The Overview tab should act as the production control surface: a live workflow
-canvas exposes each handoff from planning through export, while the orchestrator
-keeps the model provider for each stage ready and serialized on the laptop GPU.
-The control surface also shows the exact provider and switching behavior behind
-each stage, so a production run remains understandable and reproducible.
-Cinema also gives each shot a reproducible full-frame viewfinder estimate so
-lens, field of view, focus, aperture, framing, height, lighting, and movement
-choices can be reviewed before spending GPU time.
-The Cinema workspace keeps a visual shot strip beside the editable board so
-active coverage, storyboard evidence, dialogue, duration, and review decisions
-can be scanned before opening individual shot editors.
+Build Drama Studio into a packaged local AI showrunner for creating episodic
+dramas. A user should be able to describe an episode, approve a few meaningful
+creative decisions, and receive a reviewable, export-ready cut. The application
+handles model selection, planning, asset creation, rendering, quality checks,
+retries, organization, and assembly behind the scenes.
 
-## Orchestration requirement
+The experience should feel like professional creative software made for one
+person, while remaining approachable to someone who does not know video-model
+workflows. The default interface speaks in terms of story, characters, scenes,
+shots, review, and delivery. Technical model controls remain available in an
+Advanced inspector and Settings & diagnostics.
 
-Drama Studio needs a heavy-lifting local orchestrator. It should manage model
-selection, model startup and shutdown, VRAM-safe switching, job queues, retries,
-storage, licensing records, and reproducible outputs without making the user
-manually move files or restart services.
+## Core user outcome
 
-The orchestrator must:
+The main journey is:
 
-- detect available local runtimes and model files;
-- select the correct provider for writing, still images, voices, video, review,
-  and assembly;
-- unload competing GPU models before a render and restore the previous service
-  afterward;
-- unload competing LM Studio residents before writing/review jobs and restore a
-  suspended writer after review success or failure;
-- enforce one heavy GPU job at a time on the 8GB RTX 5060 Laptop GPU;
-- queue episode work by scene and shot, with pause, retry, resume, and recovery;
-- preserve prompts, seeds, references, model IDs, quantizations, settings, and
-  measured outputs for every take;
-- keep episode, season, cast, voice, reference, audio, video, subtitle, and
-  export files in predictable folders;
-- check disk space, model availability, license metadata, and renderer health
-  before long jobs;
-- expose progress, memory errors, retry recommendations, and the exact next
-  action in the professional UI.
+1. Describe the episode or paste a script.
+2. Review and approve the AI-created story package.
+3. Review and approve cast, visual style, locations, props, and voices.
+4. Generate the episode through one supervised production action.
+5. Review the assembled cut and resolve only the shots that need attention.
+6. Export a YouTube-ready episode with subtitles and a reproducible project
+   package.
 
-## Planned local model registry
+The user should never need to decide which model to load, manually move files,
+manage GPU memory, run separate preflight checks, or discover the correct order
+of production tools.
 
-The registry should include these models as swappable providers. Downloads are
-staged only after a hardware and license check.
+## Product principles
 
-The enabled local stack currently uses about 76.5 GB in the runtime and the
-orchestrator preserves at least 25 GB free. The optional sound-effect model
-stays staged because FFmpeg and a licensed/CC0 library cover the first
-production milestone on this 8 GB GPU.
+- **One obvious next action.** Every workspace identifies the current creative
+  checkpoint and provides one primary action.
+- **AI does the production work.** The user directs and approves; the
+  orchestrator plans, generates, checks, retries, and organizes.
+- **Progressive disclosure.** Creative controls are visible by default.
+  Provider details, seeds, endpoints, memory profiles, and raw job records live
+  in Advanced mode or diagnostics.
+- **Review by exception.** AI checks every generated artifact and brings the
+  user only the scenes or shots that need judgment.
+- **Safe automation.** Expensive generation starts after a clear creative
+  approval, completed work survives interruption, and retries reuse saved
+  inputs rather than starting an episode over.
+- **Visible feedback.** Every action shows what is happening, what completed,
+  what remains, and what the user should do next.
+- **Local and reproducible.** Generation remains on the user's computer.
+  Prompts, seeds, references, model IDs, settings, timings, and output
+  fingerprints remain attached to the episode.
+- **Professional delivery.** A finished export includes the video, subtitles,
+  manifest, edit list, backup, and handoff package.
 
-| Role | Model | Planned use |
-|---|---|---|
-| Writing | Qwen3.8-9B uncensored GGUF in LM Studio | Premises, outlines, scenes, dialogue, shot prompts, continuity notes |
-| Still-image baseline | Stability AI SDXL 1.0 | Character references, locations, props, storyboards |
-| Still-image quality test | FLUX.2 Klein 4B FP8 | Higher-quality text-to-image, editing, and multi-reference images (installed) |
-| Identity consistency | PhotoMaker V2 or Apache-licensed IP-Adapter | Reusing character identity across reference images |
-| Video | Lightricks LTX-2.5 Distilled NVFP4 | Local image/text-to-video shots with audio |
-| Voice cloning | Qwen3-TTS 0.6B Base | Repeatable character dialogue from permitted reference audio |
-| Voice design | Qwen3-TTS 1.7B VoiceDesign | Described voices, emotion, timbre, and prosody |
-| Speech recognition | OpenAI Whisper large-v3-turbo | Transcription, subtitles, dialogue checks, timing data |
-| Visual review | Qwen3.8-27B via LM Studio | Optional frame, reference, and continuity analysis |
-| Sound effects (deferred) | MOSS-SoundEffect v2 | Optional local effects generation after the core laptop pipeline is stable |
+## Primary application structure
 
-FFmpeg remains the deterministic assembly and export layer. Generative sound
-effects remain a later optional provider because the strongest open candidates
-are too large for this laptop's first milestone.
+Drama Studio has four creative workspaces:
 
-## Build order
+- **Home:** start or continue an episode and see the single next step.
+- **Create:** review the current story, cast, style, or production checkpoint.
+- **Review:** screen the cut, inspect AI-found issues, and accept, regenerate,
+  or edit affected scenes and shots.
+- **Export:** choose the delivery preset and create the final package.
 
-1. Create the model registry and license/storage manifest.
-2. Add a provider interface and local process manager for LM Studio, image
-   generation, Qwen3-TTS, Whisper, LTX, and FFmpeg.
-3. Add VRAM-aware scheduling and automatic unload/restore behavior.
-4. Connect Qwen writing output to structured episode, character, scene, and shot
-   records.
-5. Add still-image generation, reference-image consistency tools, reusable
-   location/prop continuity assets that flow into shot prompts and delivery manifests;
-   support scene-level continuity passes for recurring sets and props, plus
-   reproducible cinematic camera recipes (lens, height, focus behavior, and aperture).
-6. Add voice assignments, voice generation, per-line audio replacement,
-   per-shot sound-effect cues and episode ambience beds, Whisper transcription,
-   measured subtitle timing, and subtitle export.
-7. Add an editable editorial timeline for shot order, inclusion, planned and
-   effective duration, dialogue, audio lanes, review state, and safe re-render
-   invalidation before episode assembly, including deterministic cut and
-   fade-to-black transitions.
-8. Add supervised shot queues, pause/resume controls, retries, scene-scoped
-  rendering, optional storyboard generation, resumable production runs, continuity review, episode assembly, and explicit LM Studio writer/reviewer model switching.
-9. Benchmark each provider on the RTX 5060 Laptop GPU and select defaults based
-   on measured quality, speed, memory, and disk usage; save a provider-readiness
-   report with exact model IDs, endpoint state, probe latency, and GPU snapshot.
-10. Package the complete orchestrator, UI, settings, one-click model checks, relocatable runtime and provider-Python selectors,
-  versioned episode migrations, series continuity assets, next-episode creation, revision history, captioned exports, edit-list handoff, actionable failure recovery, logs, and recovery tools as the Windows Drama
-  Studio application.
+**Settings & diagnostics** contains model readiness, provider health,
+benchmarks, raw orchestration history, runtime paths, advanced render defaults,
+and recovery tools. These capabilities support the workflow without defining
+it.
 
-Episode persistence uses isolated atomic staging files and replace retries so
-long-running batch workers and browser callbacks remain safe on Windows and
-synced folders.
+## AI showrunner responsibilities
 
-Each shot now records a deterministic source signature beside the last
-successful render signature. Changes to the visual bible, continuity package,
-camera direction, or render workflow automatically refresh the queue preset and
-mark the previous output stale. The old video is retained as a take when a
-replacement render begins, and preflight surfaces the reason before export.
-Shot reference and ending-frame files are also fingerprinted by content, so a
-replacement image at the same path cannot silently reuse an old render.
-Storyboard stills persist their own source signature and are returned to the
-missing-stills queue when the visual bible, cast reference, camera direction,
-or identity settings change.
-The contact sheet uses the same freshness check before displaying a planning
-frame as current coverage.
+The orchestrator is the application's control plane. It must:
 
-Delivery manifests now preserve each included shot's source and rendered
-signatures, reference fingerprints, render settings, storyboard provenance,
-audio assignments, and orchestration job ID for reproducible handoff.
+- detect the installed local runtimes and models;
+- choose the correct writing, image, identity, voice, speech, video, review,
+  and assembly provider for each task;
+- serialize heavy work for the RTX 5060 Laptop GPU and switch models safely;
+- turn an idea into structured story, cast, continuity, scene, and shot records;
+- generate references, voice samples, storyboards, dialogue, video takes,
+  transcripts, reviews, subtitles, and a first cut;
+- keep one durable episode state machine from idea through export;
+- expose one shared progress and cancellation model for all long jobs;
+- resume from the first unfinished artifact after interruption or restart;
+- run dependency, disk, license, memory, media, dialogue, visual, and continuity
+  checks automatically at the moment they are needed;
+- retry safe deterministic failures and explain remaining blockers in plain
+  language;
+- preserve every input and output needed to reproduce an individual shot;
+- recommend the exact next creative action.
 
-Cinema now supports a deterministic **take-variant pass** for a selected shot.
-It renders two to four sequential seed variants under the same local LTX lock,
-preserves each completed take with its seed and batch ID, and exposes pause,
-resume, and stop controls. This gives the episode workflow a repeatable way to
-explore performances while keeping every candidate available for review and cut
-selection.
+The current provider set is defined by `model_registry.json`. The interface
+should depend on provider roles instead of hard-coded model names so stronger
+local models can replace current ones without redesigning the product.
 
-The Overview tab now includes a persistent production workflow map. It derives
-stage status from the saved episode records and the same preflight gates used by
-the renderer, and records the next action for Plan, Cast, Storyboard, Voices,
-Render, Review, Edit, and Export.
+## Creative approval gates
 
-The orchestrator's provider preflight now requires license metadata for every
-enabled registry model, records that license on each job, and persists a targeted
-recovery recommendation when a provider job is blocked or fails.
-Retryable provider records now replay their saved storyboard, identity-reference,
-voice, dialogue-audio, transcription, or video-render operation in the background,
-with a fresh terminal job state and the same episode-saving workflow. Jobs whose
-payload is only an editor request remain queued until that editor action is run
-again, so the history never claims a retry happened when it did not. New local
-AI story-plan, screenplay, scene-coverage, shot-direction, cast, continuity,
-and editorial-cut jobs persist a replay handler as well, allowing those passes
-to recover without re-entering their settings.
-New visual-review jobs persist the shot, take, and focus context so a failed Qwen
-frame review can be replayed from job history too.
+The default workflow has three human approval gates:
 
-The Story & Queue tab now includes a supervised **Build episode blueprint**
-action. It uses the local writing model to persist the beat plan, expand one
-filmable screenplay scene per beat, save the parsed scene cards, and create
-editable shot placeholders in one recoverable pass; it deliberately stops
-before storyboard, voice, and video generation so editorial review remains a
-clear gate before GPU work.
-It also includes a resumable **AI scene coverage pass** that applies the local
-director model to every uncovered screenplay scene in order, records the scene
-coverage batch, and skips packages that are already saved.
-Story & Queue also includes a resumable **AI shot direction pass** that drafts
-each queue placeholder through the local writer, persists the direction before
-the next shot, and skips existing AI direction when the pass is resumed.
-The Cast library also includes an **AI cast pass** that extracts named
-screenplay characters through the local writer, preserves manual cast cards,
-creates reviewable appearance and voice direction for missing characters, and
-records the source screenplay timestamp so changed scripts trigger a fresh pass
-before identity references are generated.
-Cinema also includes a resumable **episode AI review pass** that sends one
-representative frame from each rendered shot to the local Qwen3.8-27B vision
-provider in cut order, persists the review against the current video
-fingerprint, and supports pause, resume, safe stop, and recovery through the
-orchestrator batch history.
-The Episode & export tab also includes a review-gated **AI editorial cut plan**
-that converts saved shot reviews and media facts into Keep/Maybe/Reject
-recommendations, preserves human take ratings, records rendered-output
-fingerprints, and refuses to apply a stale plan after a re-render.
+1. **Story approval:** outline, screenplay, cast roles, visual direction, and
+   shot plan are coherent enough to produce.
+2. **Cast and style approval:** character identities, voices, locations, props,
+   and the visual language are consistent enough to spend video-render time.
+3. **Cut approval:** AI-flagged issues are resolved or accepted and the episode
+   is ready for delivery.
 
-The first success criterion is a repeatable local workflow that can take a
-premise through a short scripted scene, reference character, voiced dialogue,
-playable LTX shot, subtitles, and an assembled export while retaining enough
-metadata to reproduce the individual shot.
+Advanced users can edit any intermediate artifact, rerun one stage, choose a
+specific take, adjust camera direction, or override provider defaults without
+leaving the durable workflow.
+
+## Definition of success
+
+Drama Studio succeeds when a first-time user can:
+
+- understand where to start in under ten seconds;
+- create a reviewable screenplay and shot plan from one prompt;
+- approve cast, style, and voices from one coherent screen;
+- start or resume production with one action;
+- understand progress and recoverable problems without reading model logs;
+- review an assembled cut by resolving a short issue list;
+- export a playable YouTube-ready video with audio and subtitles;
+- close and reopen the application without losing completed work;
+- reproduce any shot from its saved prompt, references, seed, provider, and
+  settings.
+
+The default flow should require at most three approval checkpoints before
+delivery, no manual refresh buttons, and no technical model choices. Home should
+show no more than five actions. Every creative stage should show one primary
+action and no more than two visible secondary actions.
+
+## Current priority
+
+The immediate priority is simplifying the existing application without
+breaking its working local pipeline:
+
+1. replace the current Overview with a clear Home screen and one next action;
+2. move provider tables, benchmarks, model handoff, and raw job history into
+   Settings & diagnostics;
+3. contain all export controls inside Export;
+4. replace repeated batch controls with one persistent job bar;
+5. add automatic refresh and autosave feedback;
+6. combine the existing story tools into one guided episode-plan workflow;
+7. preserve the current tested generation functions behind the new screens.
+
+The detailed migration and acceptance criteria live in
+`UX_CLEANUP_PLAN.md`.

@@ -1,0 +1,308 @@
+# Drama Studio UX cleanup plan
+
+## Why the current app feels hard to start
+
+Drama Studio has most of the production capabilities it needs, but it presents
+those capabilities as individual controls instead of as one guided workflow.
+The current Gradio interface contains 121 buttons, 116 dropdowns, 85 text boxes,
+21 accordions, and 27 tables. The Story & Queue tab alone has 47 buttons and
+Cinema has 33. A new user must understand screenplay parsing, coverage,
+storyboards, voice passes, model providers, queue scopes, preflight checks,
+review states, render settings, and export gates before making the first useful
+decision.
+
+The problem is structural:
+
+- Overview mixes creative progress with benchmarks, provider health, model
+  switching, job recovery, and raw orchestration history.
+- Several stages expose separate preflight, start, pause, resume, stop, refresh,
+  and recovery controls even when only one action is relevant.
+- Story work is split across beats, screenplay, coverage, shot direction, and
+  queue controls without a single primary path.
+- Cast images, identity tools, voice design, and voice cloning are separate
+  technical panels instead of one character-building flow.
+- Cinema combines screening, take review, storyboards, audio, continuity,
+  camera physics, shot editing, rendering, variants, and batch review on one
+  screen.
+- Export controls are currently created outside the tab container, causing the
+  main export button and delivery fields to appear under every workspace.
+- The interface repeatedly asks the user to refresh state that the application
+  can refresh automatically.
+- Provider and model names are treated as user decisions even though the
+  orchestrator already knows which provider belongs to each stage.
+
+Thirty seconds before opening Drama Studio, the intended user has an episode
+idea, a rough script, or an existing series they want to continue. In their own
+words, the job is: **“Help me turn this story into an episode, show me the few
+creative decisions that matter, and handle the production work for me.”**
+
+## Product direction
+
+The default experience should work like a local AI showrunner. The user gives
+the story direction, approves a small number of creative checkpoints, and
+reviews the result. Drama Studio selects models, creates intermediate assets,
+manages GPU memory, saves progress, checks quality, retries safe failures, and
+assembles the episode behind the scenes.
+
+The application should have four primary workspaces:
+
+1. **Home** — start an episode or continue the current one.
+2. **Create** — move through the current creative checkpoint with one obvious
+   next action.
+3. **Review** — watch the cut, inspect AI-found issues, approve or regenerate
+   scenes and shots.
+4. **Export** — choose a delivery preset and create the final YouTube package.
+
+Model setup, provider health, benchmarks, raw job history, memory profiles, and
+recovery tools belong in **Settings & diagnostics**. They remain available for
+advanced troubleshooting without competing with the creative workflow.
+
+## The default episode journey
+
+### 1. Start with the story
+
+Home should ask for only the information needed to begin:
+
+- an episode idea or pasted script;
+- target length;
+- genre and tone;
+- whether to reuse an existing series and cast;
+- optional reference images or inspiration owned by the user.
+
+The primary action is **Build episode plan**. Recent episodes appear underneath
+with one **Continue** action and a plain-language status such as “Review the
+story,” “Generating scene 3,” or “Ready to export.”
+
+### 2. Review one story package
+
+The writing model should produce one editable package containing the episode
+outline, screenplay, cast list, visual direction, scene coverage, and shot plan.
+The user reviews the story as a coherent whole instead of running six separate
+AI passes.
+
+The primary action is **Approve story and continue**. A small menu can expose
+**Rewrite**, **Edit manually**, and advanced per-stage reruns.
+
+### 3. Approve cast, look, and voices
+
+Drama Studio should generate proposed character cards, primary references,
+wardrobe direction, locations, props, and voice samples. Each character card
+should present the face, role, appearance, and voice together.
+
+The user can approve the package, regenerate one character, or edit a specific
+field. PhotoMaker, IP-Adapter, SDXL, FLUX, and Qwen3-TTS choices remain behind
+the orchestrator unless Advanced mode is enabled.
+
+The primary action is **Approve cast and style**.
+
+### 4. Generate the episode
+
+The primary action is **Generate episode**. Drama Studio then:
+
+1. creates missing storyboards and continuity references;
+2. creates saved dialogue audio where required;
+3. renders shots in VRAM-safe order;
+4. transcribes and checks dialogue;
+5. reviews frames and continuity;
+6. retries safe, deterministic failures;
+7. assembles a first cut with subtitles and audio.
+
+A persistent job bar should show the current stage, current scene, completed
+work, elapsed time, and estimated remaining work. Pause, resume, and stop should
+appear only while a job is active. A single **Fix automatically** action should
+handle recoverable failures; technical detail can expand underneath.
+
+### 5. Review by exception
+
+Review should lead with the episode player and an ordered scene strip. The AI
+reviewer should surface only shots that need attention, with a reason such as
+“dialogue does not match,” “face changed,” “continuity mismatch,” or “render
+failed.”
+
+For each issue the user chooses **Accept**, **Regenerate**, or **Edit**. Shots
+that pass checks remain out of the way. An Advanced inspector can expose takes,
+seeds, camera controls, exact prompts, transcripts, and model metadata.
+
+The primary action is **Approve cut**.
+
+### 6. Export for YouTube
+
+Export should show the approved cut, target duration, subtitle choice, and a
+YouTube landscape preset. **Export episode** should perform preflight
+automatically, explain any blocker in plain language, and offer the action that
+fixes it. Delivery manifest, edit list, project backup, and handoff package are
+created as part of the export rather than as separate first-class decisions.
+
+## Control cleanup map
+
+| Current controls | Replacement |
+|---|---|
+| Refresh studio, overview, workflow, library, storyboard, timeline, revisions | Automatic refresh after every saved action and job event |
+| Test local AI, check renderer, provider benchmark, scheduler check, model handoff | One **Run system check** action in Settings & diagnostics |
+| Separate preflight/start/pause/resume/stop controls for every batch | One stage action plus a shared job bar that changes state while work runs |
+| Draft beats, screenplay, queue, coverage, and shot direction | One **Build episode plan** workflow with advanced rerun options |
+| Separate identity reference and voice labs | One character builder with image and voice together |
+| Save visual bible, AI settings, camera settings, timeline edits | Autosave with visible “Saved” feedback and revision history |
+| Raw provider job table on Overview | Compact activity panel; raw history moves to diagnostics |
+| Multiple render and export gates | Automatic preflight when the user starts the stage |
+| Export, delivery package, manifest, edit list, and backup controls | One export result with downloadable deliverables |
+
+## Screen hierarchy and behavior
+
+Each screen should have one primary action. It may have up to two visible
+secondary actions. Rare options go in an overflow menu or Advanced inspector.
+Provider names, endpoints, quantizations, seeds, memory profiles, and diagnostic
+tables should never appear in the default creative flow.
+
+Every stage needs six deliberate states:
+
+- **Empty:** explain what the user can provide and show one way to begin.
+- **Ready:** show the next decision and its consequence.
+- **Working:** show progress and permit safe pause or stop.
+- **Partial:** show completed work and the exact remaining work.
+- **Blocked:** explain the blocker in plain language and offer a direct fix.
+- **Complete:** show the artifact, what the AI decided, and the next checkpoint.
+
+Reversible actions should happen immediately with Undo. Destructive or costly
+actions should identify the affected episode, scene, or shot and the estimated
+GPU work before they start.
+
+## Orchestrator changes
+
+The existing orchestrator becomes the product's control plane rather than a
+diagnostic feature. It needs a durable episode state machine with these stages:
+
+`idea → story → cast_style → production → review → approved → export`
+
+For every stage it should own:
+
+- model and runtime selection;
+- dependency and disk checks;
+- GPU serialization and model switching;
+- job creation, progress, cancellation, retry, and restart recovery;
+- input and output fingerprints;
+- automatic refresh events for the UI;
+- plain-language status and recovery messages;
+- the suggested next action.
+
+The UI should request a stage outcome rather than call individual model tools.
+Advanced controls may override the generated plan, but those overrides should
+still run through the same state machine and artifact records.
+
+## Code cleanup
+
+The 8,336-line `cinema.py` module currently mixes data access, orchestration,
+media operations, UI construction, callbacks, and presentation. Split it before
+the guided workflow grows further:
+
+- `ui/app.py` — app shell, routing, and shared job bar;
+- `ui/home.py` — episode start and recent work;
+- `ui/create.py` — guided creative checkpoints;
+- `ui/review.py` — screening, issue queue, and advanced shot inspector;
+- `ui/export.py` — delivery setup and results;
+- `ui/settings.py` — models, runtimes, diagnostics, and raw job history;
+- `workflows/episode_pipeline.py` — stage state machine and next-action logic;
+- `workflows/story.py`, `cast.py`, `production.py`, `review.py`, `export.py` —
+  stage services with no UI dependencies;
+- `repositories/episodes.py` — episode persistence and migrations;
+- `presenters/` — view models and user-facing status text.
+
+Existing episode JSON and media folders remain compatible. Add migrations only
+for the new workflow state and approval records. Keep the current functions
+behind adapters during the transition so the tested production pipeline stays
+working while screens are replaced.
+
+## Implementation phases
+
+### Phase 1 — Make the next action obvious
+
+- Fix export controls so they render only inside Export.
+- Replace Overview with a Home dashboard: current episode, one next action,
+  progress, recent episodes, and compact system status.
+- Add the shared job bar.
+- Move benchmarks, provider tables, model handoff, and raw job history into a
+  new Settings & diagnostics workspace.
+- Auto-refresh saved state and remove visible refresh buttons.
+
+Success: a new user can identify where to start in under ten seconds, and no
+technical model detail appears on Home.
+
+### Phase 2 — Combine story creation
+
+- Create the single story input and **Build episode plan** action.
+- Chain premise, beats, screenplay, cast extraction, visual bible, coverage, and
+  shot direction behind one recoverable workflow.
+- Present one editable story package with a single approval gate.
+- Keep individual pass controls in Advanced mode.
+
+Success: one prompt creates a reviewable screenplay and shot plan without the
+user visiting a model setting or queue panel.
+
+### Phase 3 — Combine cast and style
+
+- Merge cast editing, identity generation, continuity assets, and voice design
+  into character and world cards.
+- Generate safe defaults and samples automatically.
+- Add approve/regenerate/edit actions at card level.
+
+Success: the user can approve the episode's cast, visual style, locations, and
+voices from one screen.
+
+### Phase 4 — One production action
+
+- Add **Generate episode** using the stage state machine.
+- Fold storyboard, voice, render, transcription, review, and assembly passes
+  into one supervised queue.
+- Expose progress through the shared job bar and issues through plain-language
+  recovery cards.
+
+Success: the application can resume after restart and continue from the first
+unfinished artifact without redoing completed work.
+
+### Phase 5 — Review by exception
+
+- Lead with the cut player and scene strip.
+- Build an AI issue queue from visual review, Whisper comparison, media checks,
+  continuity fingerprints, and failed jobs.
+- Put take selection, camera controls, prompts, seeds, and transcripts in an
+  Advanced shot inspector.
+
+Success: a user can approve a clean cut or resolve every flagged shot without
+searching across tabs.
+
+### Phase 6 — Simple delivery and packaging
+
+- Make export preflight automatic.
+- Produce the video, subtitles, manifest, edit list, backup, and delivery ZIP
+  together.
+- Add first-run setup, update-safe data paths, and a guided sample project.
+- Run usability sessions with at least five first-time users.
+
+Success: a first-time user can move from an idea to a downloaded test episode
+without instructions from the developer.
+
+## Measurable acceptance criteria
+
+- Home shows no more than five buttons and one primary action.
+- Every creative stage shows one primary action and no more than two visible
+  secondary actions.
+- The default flow contains no provider endpoints, model IDs, seeds,
+  quantizations, or memory profiles.
+- A first episode begins with one prompt and requires at most three approval
+  checkpoints before the first cut: story, cast/style, and final cut.
+- No normal workflow requires a manual refresh, provider test, or preflight
+  button.
+- Every long-running action can pause, resume after app restart, and report its
+  exact current scene or shot.
+- Recoverable failures offer **Fix automatically** and preserve completed work.
+- Advanced mode retains reproducible prompts, seeds, references, model IDs,
+  takes, and render settings.
+- Existing projects open without data loss and retain their current media.
+- The complete test suite continues to pass throughout the migration.
+
+## Immediate build target
+
+Implement Phase 1 first. It delivers the largest usability gain without
+changing the working generation pipeline: a clear Home screen, one next action,
+automatic refresh, a shared job bar, diagnostics moved out of the creative
+path, and export controls contained in the Export workspace.
