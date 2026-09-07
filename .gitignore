@@ -1,0 +1,17 @@
+__pycache__/
+.cache/
+.mplconfig/
+episodes/
+work/
+*.log
+
+# Local test/build state
+.pytest_cache/
+tmp*/
+packaging/**/bin/
+packaging/**/obj/
+dist/.launcher/
+dist/Drama Studio/
+
+# The packaged ZIP is the portable release artifact; track it with Git LFS.
+dist/*.zip filter=lfs diff=lfs merge=lfs -text

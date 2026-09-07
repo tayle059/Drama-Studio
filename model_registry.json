@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "hardware_profile": {
+    "gpu": "RTX 5060 Laptop GPU",
+    "vram_gb": 8,
+    "system_ram_gb": 32,
+    "one_heavy_gpu_job_at_a_time": true,
+    "minimum_free_disk_gb": 25
+  },
+  "resource_policy": {
+    "max_concurrent_heavy_jobs": 1,
+    "auto_switch_models": true,
+    "restore_previous_writer": true,
+    "default_context_tokens": 4096,
+    "default_image_resolution": "768x768",
+    "default_video_resolution": "768x448"
+  },
+  "storage_policy": {
+    "estimated_all_models_gb": 93.2,
+    "estimated_enabled_models_gb": 76.5,
+    "recommended_first_milestone_gb": 63.1,
+    "stage_downloads": true,
+    "preserve_free_disk_gb": 25,
+    "model_paths_file": "model_paths.json",
+    "note": "Machine-specific paths and exact Hub revisions are recorded in model_paths.json. Keep the deferred sound model staged until the core path is benchmarked."
+  },
+  "models": [
+    {
+      "id": "writer-qwen3.8-9b-uncensored",
+      "role": "writing",
+      "label": "Qwen3.5-9B Uncensored (LM Studio)",
+      "repository": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
+      "runtime": "lmstudio",
+      "license": "Inherited Apache-2.0; verify the exact derivative",
+      "recommended_quantization": "Q4_K_M",
+      "local_model_id": "qwen3.5-9b-uncensored-hauhaucs-aggressive",
+      "expected_download_gb": 6.5,
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "image-sdxl-1.0",
+      "role": "image_generation",
+      "label": "Stable Diffusion XL 1.0",
+      "repository": "stabilityai/stable-diffusion-xl-base-1.0",
+      "runtime": "comfyui",
+      "license": "OpenRAIL++",
+      "recommended_quantization": "fp16 with CPU offload",
+      "expected_download_gb": 7.0,
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "image-flux2-klein-4b-fp8",
+      "role": "image_generation_quality",
+      "label": "FLUX.2 Klein 4B FP8",
+      "repository": "black-forest-labs/FLUX.2-klein-base-4b-fp8",
+      "runtime": "comfyui",
+      "license": "Apache-2.0",
+      "recommended_quantization": "FP8",
+      "expected_download_gb": 7.7,
+      "hardware_note": "Official full pipeline lists about 13GB VRAM; benchmark with offload on this 8GB GPU.",
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "identity-photomaker-v2",
+      "role": "identity_consistency",
+      "label": "PhotoMaker V2",
+      "repository": "TencentARC/PhotoMaker-V2",
+      "runtime": "comfyui",
+      "license": "Apache-2.0; the selected base model license also applies",
+      "recommended_quantization": "fp16",
+      "expected_download_gb": 1.8,
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "identity-ip-adapter",
+      "role": "identity_consistency",
+      "label": "IP-Adapter",
+      "repository": "h94/IP-Adapter",
+      "runtime": "comfyui",
+      "license": "Apache-2.0; use standard image-reference adapters for commercial work",
+      "recommended_quantization": "fp16",
+      "expected_download_gb": 0.4,
+      "heavy": false,
+      "enabled": true
+    },
+    {
+      "id": "video-ltx2.5-distilled-nvfp4",
+      "role": "video",
+      "label": "LTX-2.5 Distilled NVFP4",
+      "repository": "Lightricks/LTX-2.5",
+      "runtime": "wan2gp",
+      "license": "LTX-2.x Community License",
+      "recommended_quantization": "NVFP4",
+      "expected_download_gb": 40.0,
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "voice-qwen3-tts-0.6b-base",
+      "role": "voice_clone",
+      "label": "Qwen3-TTS 0.6B Base",
+      "repository": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+      "runtime": "python_service",
+      "license": "Apache-2.0",
+      "recommended_quantization": "bf16 or 8-bit",
+      "expected_download_gb": 1.5,
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "voice-qwen3-tts-1.7b-voicedesign",
+      "role": "voice_design",
+      "label": "Qwen3-TTS 1.7B VoiceDesign",
+      "repository": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "runtime": "python_service",
+      "license": "Apache-2.0",
+      "recommended_quantization": "bf16 or 8-bit",
+      "expected_download_gb": 3.5,
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "speech-whisper-large-v3-turbo",
+      "role": "speech_recognition",
+      "label": "Whisper large-v3-turbo",
+      "repository": "openai/whisper-large-v3-turbo",
+      "runtime": "python_service",
+      "license": "MIT",
+      "recommended_quantization": "Transformers safetensors (local)",
+      "runtime_note": "The official Transformers checkpoint is installed locally; the adapter uses it without a second CTranslate2 download.",
+      "expected_download_gb": 1.6,
+      "heavy": false,
+      "enabled": true
+    },
+    {
+      "id": "review-qwen3.5-9b",
+      "role": "visual_review",
+      "label": "Qwen3.8-27B Vision Review (LM Studio)",
+      "repository": "Qwen/Qwen3.8-27B via LM Studio",
+      "runtime": "lmstudio",
+      "license": "Apache-2.0",
+      "recommended_quantization": "Q4_K_M",
+      "local_model_id": "qwen/qwen3.8-27b",
+      "expected_download_gb": 0,
+      "hardware_note": "Uses the already-installed vision-capable LM Studio model; it is loaded only for review jobs and unloaded before video/image work.",
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "sound-moss-soundeffect-v2",
+      "role": "sound_effects",
+      "label": "MOSS-SoundEffect v2",
+      "repository": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+      "runtime": "python_service",
+      "license": "Apache-2.0",
+      "recommended_quantization": "deferred; model is too large for the first laptop milestone",
+      "expected_download_gb": 16.7,
+      "heavy": true,
+      "enabled": false,
+      "deferred_reason": "Use a licensed/CC0 library and FFmpeg first; benchmark this only after the core pipeline works."
+    }
+  ]
+}

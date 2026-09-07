@@ -1,0 +1,501 @@
+{
+  "generated_at": "2026-09-07T19:07:37.690455+00:00",
+  "disk": {
+    "free_bytes": 86080622592,
+    "free_gb": 80.17,
+    "preserve_gb": 25,
+    "reserve_ok": true
+  },
+  "gpu": {
+    "ready": true,
+    "detail": "NVIDIA GeForce RTX 5060 Laptop GPU, 8151, 194, 610.47"
+  },
+  "comfyui": "http://127.0.0.1:8188",
+  "models": [
+    {
+      "model_id": "writer-qwen3.8-9b-uncensored",
+      "repository": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
+      "local_path": "",
+      "required_paths": [],
+      "installed": false,
+      "managed_externally": true,
+      "size_bytes": 0,
+      "revision": "LM Studio local library",
+      "provider": "lmstudio",
+      "health": {
+        "model_id": "writer-qwen3.8-9b-uncensored",
+        "label": "Qwen3.5-9B Uncensored (LM Studio)",
+        "role": "writing",
+        "runtime": "lmstudio",
+        "license": "Inherited Apache-2.0; verify the exact derivative",
+        "enabled": true,
+        "ready": true,
+        "state": "ready",
+        "detail": "LM Studio has the required model 'qwen3.5-9b-uncensored-hauhaucs-aggressive' available.",
+        "endpoint": "http://127.0.0.1:1234",
+        "loaded_models": [
+          "qwen/qwen3.8-27b",
+          "minimax-h3",
+          "qwen3.5-9b-uncensored-hauhaucs-aggressive",
+          "qwen_3.5_4b_base",
+          "text-embedding-nomic-embed-text-v1.5"
+        ]
+      }
+    },
+    {
+      "model_id": "video-ltx2.5-distilled-nvfp4",
+      "repository": "Lightricks/LTX-2.5",
+      "local_path": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama",
+      "required_paths": [
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\ckpts\\ltx-2.5-22b-distilled_diffusion_model_nvfp4.safetensors",
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\ckpts\\ltx-2.5-22b_video_embeddings_connector_nvfp4_bf16.safetensors",
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\ckpts\\ltx-2.5-22b_text_embedding_projection_bf16.safetensors",
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\ckpts\\ltx-2.5-22b_video_vae_bf16.safetensors",
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\ckpts\\ltx-2.5-22b_diffusion_video_vae_bf16.safetensors",
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\ckpts\\ltx-2.5-22b_audio_embeddings_connector_nvfp4_bf16.safetensors",
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\ckpts\\ltx-2.5-22b_audio_vae_bf16.safetensors",
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\ckpts\\ltx-2.5-22b_vocoder_bf16.safetensors"
+      ],
+      "installed": true,
+      "managed_externally": false,
+      "size_bytes": 87794879808,
+      "revision": "installed Wan2GP preset",
+      "provider": "wan2gp",
+      "health": {
+        "model_id": "video-ltx2.5-distilled-nvfp4",
+        "label": "LTX-2.5 Distilled NVFP4",
+        "role": "video",
+        "runtime": "wan2gp",
+        "license": "LTX-2.x Community License",
+        "enabled": true,
+        "ready": true,
+        "state": "ready",
+        "detail": "Wan2GP runtime and LTX checkpoint set found at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama.",
+        "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama",
+        "loaded_models": []
+      }
+    },
+    {
+      "model_id": "image-sdxl-1.0",
+      "repository": "stabilityai/stable-diffusion-xl-base-1.0",
+      "local_path": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\comfyui\\checkpoints\\sd_xl_base_1.0_0.9vae.safetensors",
+      "required_paths": [],
+      "installed": true,
+      "managed_externally": false,
+      "size_bytes": 6938078334,
+      "revision": "462165984030d82259a11f4367a4eed129e94a7b",
+      "provider": "comfyui",
+      "health": {
+        "model_id": "image-sdxl-1.0",
+        "label": "Stable Diffusion XL 1.0",
+        "role": "image_generation",
+        "runtime": "comfyui",
+        "license": "OpenRAIL++",
+        "enabled": true,
+        "ready": true,
+        "state": "ready",
+        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+        "endpoint": "http://127.0.0.1:8188",
+        "loaded_models": []
+      }
+    },
+    {
+      "model_id": "image-flux2-klein-4b-fp8",
+      "repository": "black-forest-labs/FLUX.2-klein-base-4b-fp8",
+      "local_path": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\comfyui\\diffusion_models\\flux-2-klein-base-4b-fp8.safetensors",
+      "required_paths": [
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\comfyui\\vae\\flux2-vae.safetensors",
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\comfyui\\text_encoders\\qwen_3_4b_fp4_flux2.safetensors"
+      ],
+      "installed": true,
+      "managed_externally": false,
+      "size_bytes": 4089498488,
+      "revision": "103db268c10d4d3921101b46057671f9ac460da6",
+      "provider": "comfyui",
+      "health": {
+        "model_id": "image-flux2-klein-4b-fp8",
+        "label": "FLUX.2 Klein 4B FP8",
+        "role": "image_generation_quality",
+        "runtime": "comfyui",
+        "license": "OpenRAIL++",
+        "enabled": true,
+        "ready": true,
+        "state": "ready",
+        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+        "endpoint": "http://127.0.0.1:8188",
+        "loaded_models": []
+      }
+    },
+    {
+      "model_id": "identity-photomaker-v2",
+      "repository": "TencentARC/PhotoMaker-V2",
+      "local_path": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\comfyui\\photomaker\\photomaker-v2.bin",
+      "required_paths": [
+        "C:\\Users\\tayle\\Documents\\Codex\\ComfyUI\\custom_nodes\\ComfyUI_photomakerV2_native"
+      ],
+      "installed": true,
+      "managed_externally": false,
+      "size_bytes": 1799993138,
+      "revision": "f5a1e5155dc02166253fa7e29d13519f5ba22eac",
+      "provider": "comfyui",
+      "health": {
+        "model_id": "identity-photomaker-v2",
+        "label": "PhotoMaker V2",
+        "role": "identity_consistency",
+        "runtime": "comfyui",
+        "license": "OpenRAIL++",
+        "enabled": true,
+        "ready": true,
+        "state": "ready",
+        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+        "endpoint": "http://127.0.0.1:8188",
+        "loaded_models": []
+      }
+    },
+    {
+      "model_id": "identity-ip-adapter",
+      "repository": "h94/IP-Adapter",
+      "local_path": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\comfyui\\ipadapter\\sdxl_models\\ip-adapter-plus-face_sdxl_vit-h.safetensors",
+      "required_paths": [
+        "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\comfyui\\ipadapter\\clip_vision\\CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+        "C:\\Users\\tayle\\Documents\\Codex\\ComfyUI\\custom_nodes\\ComfyUI_IPAdapter_plus"
+      ],
+      "installed": true,
+      "managed_externally": false,
+      "size_bytes": 847517512,
+      "revision": "018e402774aeeddd60609b4ecdb7e298259dc729",
+      "provider": "comfyui",
+      "health": {
+        "model_id": "identity-ip-adapter",
+        "label": "IP-Adapter",
+        "role": "identity_consistency",
+        "runtime": "comfyui",
+        "license": "OpenRAIL++",
+        "enabled": true,
+        "ready": true,
+        "state": "ready",
+        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+        "endpoint": "http://127.0.0.1:8188",
+        "loaded_models": []
+      }
+    },
+    {
+      "model_id": "voice-qwen3-tts-0.6b-base",
+      "repository": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+      "local_path": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base",
+      "required_paths": [],
+      "installed": true,
+      "managed_externally": false,
+      "size_bytes": 2516107450,
+      "revision": "5d83992436eae1d760afd27aff78a71d676296fc",
+      "provider": "python_service",
+      "health": {
+        "model_id": "voice-qwen3-tts-0.6b-base",
+        "label": "Qwen3-TTS 0.6B Base",
+        "role": "voice_clone",
+        "runtime": "python_service",
+        "license": "Apache-2.0",
+        "enabled": true,
+        "ready": true,
+        "state": "ready",
+        "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base.",
+        "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base",
+        "loaded_models": []
+      }
+    },
+    {
+      "model_id": "voice-qwen3-tts-1.7b-voicedesign",
+      "repository": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "local_path": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign",
+      "required_paths": [],
+      "installed": true,
+      "managed_externally": false,
+      "size_bytes": 4520165229,
+      "revision": "5ecdb67327fd37bb2e042aab12ff7391903235d3",
+      "provider": "python_service",
+      "health": {
+        "model_id": "voice-qwen3-tts-1.7b-voicedesign",
+        "label": "Qwen3-TTS 1.7B VoiceDesign",
+        "role": "voice_design",
+        "runtime": "python_service",
+        "license": "Apache-2.0",
+        "enabled": true,
+        "ready": true,
+        "state": "ready",
+        "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign.",
+        "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign",
+        "loaded_models": []
+      }
+    },
+    {
+      "model_id": "speech-whisper-large-v3-turbo",
+      "repository": "openai/whisper-large-v3-turbo",
+      "local_path": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo",
+      "required_paths": [],
+      "installed": true,
+      "managed_externally": false,
+      "size_bytes": 1622467430,
+      "revision": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+      "provider": "python_service",
+      "health": {
+        "model_id": "speech-whisper-large-v3-turbo",
+        "label": "Whisper large-v3-turbo",
+        "role": "speech_recognition",
+        "runtime": "python_service",
+        "license": "MIT",
+        "enabled": true,
+        "ready": true,
+        "state": "ready",
+        "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo.",
+        "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo",
+        "loaded_models": []
+      }
+    },
+    {
+      "model_id": "review-qwen3.5-9b",
+      "repository": "Qwen/Qwen3.8-27B via LM Studio",
+      "local_path": "",
+      "required_paths": [],
+      "installed": false,
+      "managed_externally": true,
+      "size_bytes": 0,
+      "revision": "LM Studio local library",
+      "provider": "lmstudio",
+      "health": {
+        "model_id": "review-qwen3.5-9b",
+        "label": "Qwen3.8-27B Vision Review (LM Studio)",
+        "role": "visual_review",
+        "runtime": "lmstudio",
+        "license": "Apache-2.0",
+        "enabled": true,
+        "ready": true,
+        "state": "ready",
+        "detail": "LM Studio has the required model 'qwen/qwen3.8-27b' available.",
+        "endpoint": "http://127.0.0.1:1234",
+        "loaded_models": [
+          "qwen/qwen3.8-27b",
+          "minimax-h3",
+          "qwen3.5-9b-uncensored-hauhaucs-aggressive",
+          "qwen_3.5_4b_base",
+          "text-embedding-nomic-embed-text-v1.5"
+        ]
+      }
+    }
+  ],
+  "providers": [
+    {
+      "model_id": "writer-qwen3.8-9b-uncensored",
+      "label": "Qwen3.5-9B Uncensored (LM Studio)",
+      "role": "writing",
+      "runtime": "lmstudio",
+      "license": "Inherited Apache-2.0; verify the exact derivative",
+      "enabled": true,
+      "ready": true,
+      "state": "ready",
+      "detail": "LM Studio has the required model 'qwen3.5-9b-uncensored-hauhaucs-aggressive' available.",
+      "endpoint": "http://127.0.0.1:1234",
+      "loaded_models": [
+        "qwen/qwen3.8-27b",
+        "minimax-h3",
+        "qwen3.5-9b-uncensored-hauhaucs-aggressive",
+        "qwen_3.5_4b_base",
+        "text-embedding-nomic-embed-text-v1.5"
+      ]
+    },
+    {
+      "model_id": "image-sdxl-1.0",
+      "label": "Stable Diffusion XL 1.0",
+      "role": "image_generation",
+      "runtime": "comfyui",
+      "license": "OpenRAIL++",
+      "enabled": true,
+      "ready": true,
+      "state": "ready",
+      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+      "endpoint": "http://127.0.0.1:8188",
+      "loaded_models": []
+    },
+    {
+      "model_id": "image-flux2-klein-4b-fp8",
+      "label": "FLUX.2 Klein 4B FP8",
+      "role": "image_generation_quality",
+      "runtime": "comfyui",
+      "license": "OpenRAIL++",
+      "enabled": true,
+      "ready": true,
+      "state": "ready",
+      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+      "endpoint": "http://127.0.0.1:8188",
+      "loaded_models": []
+    },
+    {
+      "model_id": "identity-photomaker-v2",
+      "label": "PhotoMaker V2",
+      "role": "identity_consistency",
+      "runtime": "comfyui",
+      "license": "OpenRAIL++",
+      "enabled": true,
+      "ready": true,
+      "state": "ready",
+      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+      "endpoint": "http://127.0.0.1:8188",
+      "loaded_models": []
+    },
+    {
+      "model_id": "identity-ip-adapter",
+      "label": "IP-Adapter",
+      "role": "identity_consistency",
+      "runtime": "comfyui",
+      "license": "OpenRAIL++",
+      "enabled": true,
+      "ready": true,
+      "state": "ready",
+      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+      "endpoint": "http://127.0.0.1:8188",
+      "loaded_models": []
+    },
+    {
+      "model_id": "video-ltx2.5-distilled-nvfp4",
+      "label": "LTX-2.5 Distilled NVFP4",
+      "role": "video",
+      "runtime": "wan2gp",
+      "license": "LTX-2.x Community License",
+      "enabled": true,
+      "ready": true,
+      "state": "ready",
+      "detail": "Wan2GP runtime and LTX checkpoint set found at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama.",
+      "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama",
+      "loaded_models": []
+    },
+    {
+      "model_id": "voice-qwen3-tts-0.6b-base",
+      "label": "Qwen3-TTS 0.6B Base",
+      "role": "voice_clone",
+      "runtime": "python_service",
+      "license": "Apache-2.0",
+      "enabled": true,
+      "ready": true,
+      "state": "ready",
+      "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base.",
+      "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base",
+      "loaded_models": []
+    },
+    {
+      "model_id": "voice-qwen3-tts-1.7b-voicedesign",
+      "label": "Qwen3-TTS 1.7B VoiceDesign",
+      "role": "voice_design",
+      "runtime": "python_service",
+      "license": "Apache-2.0",
+      "enabled": true,
+      "ready": true,
+      "state": "ready",
+      "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign.",
+      "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign",
+      "loaded_models": []
+    },
+    {
+      "model_id": "speech-whisper-large-v3-turbo",
+      "label": "Whisper large-v3-turbo",
+      "role": "speech_recognition",
+      "runtime": "python_service",
+      "license": "MIT",
+      "enabled": true,
+      "ready": true,
+      "state": "ready",
+      "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo.",
+      "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo",
+      "loaded_models": []
+    },
+    {
+      "model_id": "review-qwen3.5-9b",
+      "label": "Qwen3.8-27B Vision Review (LM Studio)",
+      "role": "visual_review",
+      "runtime": "lmstudio",
+      "license": "Apache-2.0",
+      "enabled": true,
+      "ready": true,
+      "state": "ready",
+      "detail": "LM Studio has the required model 'qwen/qwen3.8-27b' available.",
+      "endpoint": "http://127.0.0.1:1234",
+      "loaded_models": [
+        "qwen/qwen3.8-27b",
+        "minimax-h3",
+        "qwen3.5-9b-uncensored-hauhaucs-aggressive",
+        "qwen_3.5_4b_base",
+        "text-embedding-nomic-embed-text-v1.5"
+      ]
+    },
+    {
+      "model_id": "sound-moss-soundeffect-v2",
+      "label": "MOSS-SoundEffect v2",
+      "role": "sound_effects",
+      "runtime": "python_service",
+      "license": "Apache-2.0",
+      "enabled": false,
+      "ready": false,
+      "state": "staged",
+      "detail": "Use a licensed/CC0 library and FFmpeg first; benchmark this only after the core pipeline works.",
+      "endpoint": "",
+      "loaded_models": []
+    }
+  ],
+  "assembly": {
+    "ready": true,
+    "state": "ready",
+    "detail": "FFmpeg found at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\ffmpeg_bins\\ffmpeg.exe",
+    "path": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\ffmpeg_bins\\ffmpeg.exe"
+  },
+  "comfyui_custom_nodes": {
+    "ComfyUI_IPAdapter_plus": {
+      "path": "C:\\Users\\tayle\\Documents\\Codex\\ComfyUI\\custom_nodes\\ComfyUI_IPAdapter_plus",
+      "installed": true
+    },
+    "ComfyUI_photomakerV2_native": {
+      "path": "C:\\Users\\tayle\\Documents\\Codex\\ComfyUI\\custom_nodes\\ComfyUI_photomakerV2_native",
+      "installed": true
+    }
+  },
+  "smoke_tests": {
+    "qwen3_tts_voice_design": {
+      "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\work\\tts-smoke.wav",
+      "verified": true
+    },
+    "qwen3_tts_voice_clone": {
+      "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\work\\tts-clone-smoke.wav",
+      "verified": true
+    },
+    "whisper_large_v3_turbo": {
+      "verified": true,
+      "backend": "transformers",
+      "note": "Existing LTX take transcribed locally with word timestamps."
+    },
+    "comfyui_sdxl": {
+      "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\work\\comfy-sdxl-smoke.png",
+      "verified": true
+    },
+    "comfyui_ipadapter_identity": {
+      "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\work\\comfy-ipadapter-smoke.png",
+      "verified": true,
+      "note": "512x512 SDXL + IP-Adapter identity smoke using the matching ViT-H encoder."
+    },
+    "comfyui_photomaker_v2": {
+      "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\work\\comfy-photomaker-smoke.png",
+      "verified": true,
+      "note": "512x512 SDXL + PhotoMaker V2 smoke using the native V2 custom node."
+    },
+    "comfyui_flux2_klein": {
+      "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\work\\comfy-flux2-smoke.png",
+      "verified": true,
+      "note": "512x512 FLUX.2 Klein smoke with local Qwen FP4 text encoder and VAE."
+    },
+    "ltx_2_5": {
+      "verified": true,
+      "note": "See C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\season-01-episode-01-pilot\\benchmarks\\benchmark-report.md."
+    },
+    "lmstudio_qwen3_8_vision_review": {
+      "verified": true,
+      "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\season-01-episode-01-pilot\\edit\\review-frames\\shot-001-79a5e0b710.jpg",
+      "note": "Real local frame-review request saved a take-level result through the Qwen3.8-27B LM Studio provider."
+    }
+  }
+}
