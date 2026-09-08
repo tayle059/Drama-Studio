@@ -103,6 +103,7 @@ ALL_SCENES = 'All scenes'
 TAKE_RATINGS = ('Unrated', 'Keep', 'Maybe', 'Reject')
 REVIEW_ISSUE_ACTIONS = ('Accept AI issue', 'Prepare regeneration', 'Edit shot')
 VARIANT_COUNTS = (2, 3, 4)
+SAMPLE_EPISODE_KEY = 'the-voicemail-4a4a64'
 BATCH_SCOPES = ('All unfinished shots', 'Unrendered shots', 'Errors only', 'Included cut only')
 DIALOGUE_AUDIO_SCOPES = ('All dialogue shots', 'Missing line audio only', 'Included cut dialogue only')
 STORYBOARD_SCOPES = ('Missing storyboard stills', 'All active shots', 'Included cut only')
@@ -609,6 +610,29 @@ def startup_episode_key():
     """Return the first saved episode for deterministic startup hydration."""
     episode_choices = choices()
     return episode_choices[0][1] if episode_choices else None
+
+
+def sample_episode_key():
+    """Return the bundled one-minute sample episode when it is available."""
+    episode_choices = choices()
+    for title, key in episode_choices:
+        if str(key) == SAMPLE_EPISODE_KEY:
+            return str(key)
+        if str(title or '').strip().casefold() == 'the voicemail':
+            return str(key)
+    return None
+
+
+def open_sample_episode():
+    """Point the studio at the bundled one-minute sample and its review cut."""
+    key = sample_episode_key()
+    if not key:
+        return gr.Dropdown(choices=choices(), value=None), 'The one-minute sample is not installed.', gr.Tabs(selected='home')
+    return (
+        gr.Dropdown(choices=choices(), value=key),
+        'Opened “The Voicemail” · review the ready-made one-minute cut or continue from its saved shots.',
+        gr.Tabs(selected='review'),
+    )
 
 
 def startup_shot_key(value=None):
@@ -8920,6 +8944,9 @@ def build_ui():
                 home_summary = gr.HTML(value=startup_home_summary)
                 home_continue_button = gr.Button(startup_home_action, variant='primary')
                 home_stage_rail = gr.HTML(value=startup_home_stages)
+                with gr.Row():
+                    sample_episode_button = gr.Button('Open one-minute sample', variant='secondary', visible=bool(sample_episode_key()))
+                    sample_episode_status = gr.Textbox(value='', interactive=False, visible=False, scale=3)
                 gr.Markdown('### Your episodes')
                 home_library_cards = gr.HTML(value=startup_library_cards)
                 library_status = gr.Textbox(label='Series slate', value=startup_library_status, interactive=False, visible=False)
@@ -9530,6 +9557,14 @@ def build_ui():
             queue=False,
             show_progress='hidden',
         )
+        sample_episode_button.click(
+            open_sample_episode,
+            outputs=[project, sample_episode_status, main_tabs],
+            queue=False,
+            show_progress='hidden',
+        ).then(home_view, project, home_outputs, queue=False, show_progress='hidden').then(
+            shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden'
+        ).then(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(home_view, project, home_outputs, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')

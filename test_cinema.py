@@ -3068,6 +3068,14 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('512', memory[2])
         self.assertIn('needs setup', status.lower())
 
+    def test_sample_episode_action_resolves_bundled_story(self):
+        with patch.object(app, 'choices', return_value=[('The Letter', 'letter'), ('The Voicemail', 'sample')]):
+            self.assertEqual(app.sample_episode_key(), 'sample')
+            project, status, tabs = app.open_sample_episode()
+        self.assertEqual(project.value, 'sample')
+        self.assertIn('The Voicemail', status)
+        self.assertEqual(tabs.selected, 'review')
+
     def test_shot_preflight_blocks_unassigned_dialogue_and_passes_ambient_shot(self):
         app.core.add_shot(self.project, 'ambient', 'Kitchen', 'reaction', 'Mara waits.')
         rows, status = app.shot_preflight('test', 'ambient')
