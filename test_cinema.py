@@ -2727,6 +2727,50 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('display:none', app.advanced_review_tools_style(False))
         self.assertEqual(app.advanced_review_tools_style(True), '')
 
+    def test_review_issue_queue_surfaces_only_unresolved_included_shots(self):
+        app.core.add_shot(self.project, 'keep', 'Kitchen', 'dialogue', 'She waits.', dialogue='Stay.')
+        app.core.add_shot(self.project, 'pending', 'Hallway', 'reaction', 'He turns.')
+        path, episode = app.load('test')
+        output = path / 'rendered' / 'keep.mp4'
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b'video')
+        (path / 'rendered' / 'pending.mp4').write_bytes(b'video')
+        episode['shots'][0].update(status='rendered', output_path='rendered/keep.mp4', review_rating='Keep')
+        episode['shots'][1].update(status='rendered', output_path='rendered/pending.mp4', review_rating='Unrated')
+        episode['shots'][1]['visual_review'] = {
+            'review': {'score': 'usable', 'issues': [{'severity': 'high', 'issue': 'Face changed', 'fix': 'Regenerate with the saved reference.'}]}
+        }
+        app.core.save_episode(path, episode)
+        issues = app._cut_issue_records('test')
+        self.assertTrue(any(item['shot_id'] == 'pending' and item['issue'] == 'This take has no review decision.' for item in issues))
+        self.assertTrue(any(item['shot_id'] == 'pending' and item['issue'] == 'Face changed' for item in issues))
+        self.assertFalse(any(item['shot_id'] == 'keep' for item in issues))
+        queue = app.review_issue_queue_html('test')
+        self.assertIn('2 open issue(s)', queue)
+        self.assertIn('Face changed', queue)
+        self.assertNotIn('keep', queue)
+
+    def test_cut_approval_persists_and_reopens_when_cut_changes(self):
+        app.core.add_shot(self.project, 'keep', 'Kitchen', 'reaction', 'She waits.')
+        path, episode = app.load('test')
+        output = path / 'rendered' / 'keep.mp4'
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b'video')
+        episode['shots'][0].update(status='rendered', output_path='rendered/keep.mp4', review_rating='Keep')
+        app.core.save_episode(path, episode)
+        queue, status = app.approve_cut('test')
+        self.assertIn('CUT APPROVED', queue)
+        self.assertIn('open Export', status)
+        self.assertTrue(app._cut_approval(app.load('test')[1])[1])
+        app.save_take_review('test', 'keep', 'current', 'Keep', 'Stable take.')
+        self.assertFalse(app._cut_approval(app.load('test')[1])[1])
+        self.assertIn('approve the cut again', app.review_issue_queue_html('test').lower())
+
+    def test_advanced_export_tools_are_hidden_until_explicitly_opened(self):
+        self.assertIn('advanced-export-panel', app.advanced_export_tools_style(False))
+        self.assertIn('display:none', app.advanced_export_tools_style(False))
+        self.assertEqual(app.advanced_export_tools_style(True), '')
+
     def test_shared_job_bar_keeps_technical_model_details_out_of_default_shell(self):
         bar = app.shared_job_bar_html('test')
         self.assertIn('AI production is idle', bar)

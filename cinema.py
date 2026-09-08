@@ -649,6 +649,8 @@ def dashboard(value):
         rating = str(shot.get('review_rating', 'Unrated'))
         ratings[rating if rating in ratings else 'Unrated'] += 1
     export_record = ep.get('exports', {}) if isinstance(ep.get('exports', {}), dict) else {}
+    cut_issues = _cut_issue_records_for_episode(project, ep)
+    _, cut_approved = _cut_approval(ep)
     blockers = []
     if not scene_count:
         blockers.append('add a screenplay or story plan')
@@ -660,9 +662,11 @@ def dashboard(value):
         blockers.append('draft the first shot queue')
     if included and included_rendered < len(included):
         blockers.append(f'render {len(included) - included_rendered} included shot(s)')
+    elif not cut_issues and not cut_approved:
+        blockers.append('approve the cut in Review')
     progress = (rendered / total * 100) if total else 0
     cut_status = 'Ready' if included and included_rendered == len(included) else ('In progress' if included_rendered else 'Not started')
-    export_status = 'Ready' if included and included_rendered == len(included) else 'Waiting on cut'
+    export_status = 'Ready' if included and included_rendered == len(included) and cut_approved and not cut_issues else 'Waiting on cut'
     next_step = 'Next step: ' + (', '.join(blockers[:2]) if blockers else 'review takes, mark decisions, and export the episode.')
     last_export = str(export_record.get('created_at', '') or '')
     export_note = f'Last export {last_export[:19].replace("T", " ")} UTC' if last_export else 'No export recorded yet'
@@ -678,7 +682,7 @@ def dashboard(value):
         ['Screenplay', 'Ready' if scene_count else 'Needs work', f'{scene_count} scene card(s)'],
         ['Characters', 'Ready' if characters else 'Needs work', f'{len(characters)} character(s) · {reference_count} reference image(s)'],
         ['Shot coverage', 'Ready' if total else 'Needs work', f'{total} shot(s) · {rendered} rendered · {len(included)} included · {dialogue_audio_ready}/{len(dialogue_shots)} dialogue audio'],
-        ['Editorial review', 'Ready' if total and ratings['Unrated'] == 0 else 'In progress', f'{ratings["Keep"]} Keep · {ratings["Maybe"]} Maybe · {ratings["Unrated"]} Unrated'],
+        ['Editorial review', 'Ready' if total and cut_approved and not cut_issues else 'In progress', f'{ratings["Keep"]} Keep · {ratings["Maybe"]} Maybe · {ratings["Unrated"]} Unrated · {len(cut_issues)} issue(s)'],
         ['Episode export', export_status, f'{included_rendered}/{len(included)} included shots · {cut_status}'],
     ]
     return markdown, rows, next_step
@@ -729,6 +733,8 @@ def workflow_map(value):
         ratings[rating if rating in ratings else 'Unrated'] += 1
     export_record = ep.get('exports', {}) if isinstance(ep.get('exports', {}), dict) else {}
     exported = bool(str(export_record.get('final_video', '') or '').strip()) and (project / str(export_record.get('final_video', ''))).is_file()
+    cut_issues = _cut_issue_records_for_episode(project, ep)
+    _, cut_approved = _cut_approval(ep)
 
     stages = [
         ('Plan', 'Ready' if scene_count else 'Needs work', f'{scene_count} scene card(s)', 'Save a screenplay or draft the story plan.'),
@@ -736,9 +742,9 @@ def workflow_map(value):
         ('Storyboard', 'Ready' if active_shots and storyboard_count == len(active_shots) else ('In progress' if active_shots and storyboard_count else 'Needs work'), f'{storyboard_count}/{len(active_shots)} stills', 'Generate missing storyboard stills when composition needs review.'),
         ('Voices', 'Ready' if not dialogue or dialogue_audio == len(dialogue) else ('In progress' if dialogue_audio else 'Needs work'), f'{dialogue_audio}/{len(dialogue)} dialogue lines', 'Generate saved Qwen3-TTS lines for the remaining dialogue.'),
         ('Render', 'Ready' if included and len(included_rendered) == len(included) else ('In progress' if included_rendered else 'Needs work'), f'{len(included_rendered)}/{len(included)} included shots', 'Preflight and render the next unfinished included shot.'),
-        ('Review', 'Ready' if active_shots and ratings['Unrated'] == 0 else ('In progress' if active_shots else 'Needs work'), f'{ratings["Keep"]} Keep · {ratings["Maybe"]} Maybe · {ratings["Unrated"]} Unrated', 'Review each take and mark Keep, Maybe, or Reject.'),
+        ('Review', 'Ready' if active_shots and not cut_issues and cut_approved else ('In progress' if active_shots else 'Needs work'), 'Cut approved' if cut_approved and not cut_issues else f'{len(cut_issues)} issue(s) to resolve', 'Resolve the exception queue, then approve the cut.'),
         ('Edit', 'Ready' if included and len(included_rendered) == len(included) else 'Waiting', f'{len(included)} shots in cut', 'Adjust order, inclusion, duration, and transitions in the timeline.'),
-        ('Export', 'Ready' if exported else ('Waiting' if included and len(included_rendered) == len(included) else 'Blocked'), 'Delivery file saved' if exported else 'No delivery file yet', 'Run export preflight, then assemble the episode package.'),
+        ('Export', 'Ready' if exported else ('Waiting' if cut_approved and included and len(included_rendered) == len(included) else 'Blocked'), 'Delivery file saved' if exported else 'No delivery file yet', 'Export the approved episode package.'),
     ]
     ready_count = sum(1 for _, state, _, _ in stages if state == 'Ready')
     rows = [[name, state, evidence, action] for name, state, evidence, action in stages]
@@ -1013,6 +1019,13 @@ def advanced_review_tools_style(show=False):
     if show:
         return ''
     return '<style>.advanced-review-panel{display:none!important}</style>'
+
+
+def advanced_export_tools_style(show=False):
+    """Hide technical editorial and delivery controls behind one switch."""
+    if show:
+        return ''
+    return '<style>.advanced-export-panel{display:none!important}</style>'
 
 
 def advanced_review_tools_visibility(show=False):
@@ -1342,6 +1355,221 @@ def approve_cast_style(value):
     return cast_style_card_html(value), 'Cast and style approved. Next: generate the episode.'
 
 
+def _cut_signature(episode):
+    """Fingerprint the active cut so later edits reopen the approval gate."""
+    shots = []
+    for shot in sorted(
+        (item for item in episode.get('shots', []) if isinstance(item, dict) and not item.get('archived', False)),
+        key=lambda item: (item.get('order', 0), item.get('id', '')),
+    ):
+        visual = shot.get('visual_review', {}) if isinstance(shot.get('visual_review', {}), dict) else {}
+        visual_review = visual.get('review', {}) if isinstance(visual.get('review', {}), dict) else {}
+        media = shot.get('media', {}) if isinstance(shot.get('media', {}), dict) else {}
+        shots.append({
+            'id': shot.get('id', ''),
+            'order': shot.get('order', 0),
+            'scene': shot.get('scene', ''),
+            'include_in_cut': bool(shot.get('include_in_cut', True)),
+            'status': shot.get('status', ''),
+            'output_path': shot.get('output_path', ''),
+            'last_error': shot.get('last_error', ''),
+            'frames': shot.get('frames', 0),
+            'duration_seconds': shot.get('duration_seconds', 0),
+            'dialogue': shot.get('dialogue', ''),
+            'audio_path': shot.get('audio_path', ''),
+            'transition': shot.get('transition', ''),
+            'review_rating': shot.get('review_rating', 'Unrated'),
+            'review_notes': shot.get('review_notes', ''),
+            'visual_review': {
+                'output_path': visual.get('output_path', ''),
+                'output_fingerprint': visual.get('output_fingerprint', ''),
+                'score': visual_review.get('score', ''),
+                'summary': visual_review.get('summary', ''),
+                'issues': visual_review.get('issues', []),
+            },
+            'media': {
+                'probe_status': media.get('probe_status', ''),
+                'has_audio': media.get('has_audio'),
+                'duration_seconds': media.get('duration_seconds'),
+                'video': media.get('video', {}),
+                'audio': media.get('audio', {}),
+            },
+        })
+    encoded = json.dumps({'shots': shots}, sort_keys=True, ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _cut_approval(episode):
+    workflow = episode.get('workflow', {}) if isinstance(episode.get('workflow', {}), dict) else {}
+    approvals = workflow.get('approvals', {}) if isinstance(workflow.get('approvals', {}), dict) else {}
+    approval = approvals.get('cut', {}) if isinstance(approvals.get('cut', {}), dict) else {}
+    approved = bool(approval.get('approved_at')) and approval.get('signature') == _cut_signature(episode)
+    return approval, approved
+
+
+def _cut_issue_records_for_episode(project, episode):
+    """Return only active included shots that need a creative or delivery decision."""
+    shots = sorted(
+        (item for item in episode.get('shots', []) if isinstance(item, dict) and not item.get('archived', False)),
+        key=lambda item: (item.get('order', 0), item.get('id', '')),
+    )
+    included = [shot for shot in shots if shot.get('include_in_cut', True)]
+    if not included:
+        return [{
+            'shot_id': '', 'scene': 'Episode', 'severity': 'high',
+            'issue': 'The episode cut is empty.',
+            'fix': 'Include at least one finished shot before approving the cut.',
+            'action': 'Open the shot board',
+        }]
+
+    records = []
+    for shot in included:
+        shot_id = str(shot.get('id', 'shot'))
+        scene = str(shot.get('scene', '') or 'Unassigned scene')
+        status = str(shot.get('status', '') or '').casefold()
+        last_error = str(shot.get('last_error', '') or '').strip()
+        output = Path(str(shot.get('output_path', '') or ''))
+        if not output.is_absolute():
+            output = project / output
+        if status == 'error' or last_error:
+            records.append({
+                'shot_id': shot_id, 'scene': scene, 'severity': 'high',
+                'issue': 'Render failed for this shot.',
+                'fix': last_error or 'Retry the shot render, then screen the new take.',
+                'action': 'Regenerate shot',
+            })
+        elif status != 'rendered':
+            records.append({
+                'shot_id': shot_id, 'scene': scene, 'severity': 'high',
+                'issue': 'This included shot has no finished take.',
+                'fix': 'Generate the shot before locking the cut.',
+                'action': 'Generate shot',
+            })
+        elif not output.is_file():
+            records.append({
+                'shot_id': shot_id, 'scene': scene, 'severity': 'high',
+                'issue': 'The rendered video file is missing.',
+                'fix': 'Restore the media or regenerate this shot.',
+                'action': 'Regenerate shot',
+            })
+
+        rating = str(shot.get('review_rating', 'Unrated') or 'Unrated')
+        if rating == 'Unrated':
+            records.append({
+                'shot_id': shot_id, 'scene': scene, 'severity': 'medium',
+                'issue': 'This take has no review decision.',
+                'fix': 'Screen it and choose Keep, Maybe, or Reject.',
+                'action': 'Review take',
+            })
+        elif rating == 'Maybe':
+            records.append({
+                'shot_id': shot_id, 'scene': scene, 'severity': 'medium',
+                'issue': 'This take is marked Maybe.',
+                'fix': 'Choose Keep after screening, or regenerate/edit the shot.',
+                'action': 'Resolve take',
+            })
+        elif rating == 'Reject':
+            records.append({
+                'shot_id': shot_id, 'scene': scene, 'severity': 'high',
+                'issue': 'This take is marked Reject.',
+                'fix': 'Choose a better take or regenerate the shot.',
+                'action': 'Replace take',
+            })
+
+        visual = shot.get('visual_review', {}) if isinstance(shot.get('visual_review', {}), dict) else {}
+        if visual.get('output_path') and str(visual.get('output_path')) != str(shot.get('output_path', '') or ''):
+            visual = {}
+        review = visual.get('review', {}) if isinstance(visual.get('review', {}), dict) else {}
+        score = str(review.get('score', '') or '').casefold()
+        if score == 'reject':
+            records.append({
+                'shot_id': shot_id, 'scene': scene, 'severity': 'high',
+                'issue': 'The AI visual review rejected this take.',
+                'fix': 'Inspect the frame and regenerate or edit the shot.',
+                'action': 'Resolve visual issue',
+            })
+        for item in review.get('issues', []) if isinstance(review.get('issues', []), list) else []:
+            if isinstance(item, dict):
+                detail = str(item.get('issue', '') or '').strip()
+                fix = str(item.get('fix', '') or '').strip()
+                severity = str(item.get('severity', 'medium') or 'medium').casefold()
+            else:
+                detail, fix, severity = str(item or '').strip(), '', 'medium'
+            if not detail or severity in {'low', 'info', 'none'}:
+                continue
+            if severity not in {'high', 'critical', 'medium'}:
+                severity = 'medium'
+            records.append({
+                'shot_id': shot_id, 'scene': scene, 'severity': severity,
+                'issue': detail,
+                'fix': fix or 'Inspect the take and resolve the concern before approving the cut.',
+                'action': 'Resolve visual issue',
+            })
+    return records
+
+
+def _cut_issue_records(value):
+    if not value:
+        return []
+    project, episode = load(value)
+    return _cut_issue_records_for_episode(project, episode)
+
+
+def review_issue_queue_html(value):
+    """Render the exception-first Review surface and cut approval state."""
+    value = value or startup_episode_key()
+    if not value:
+        return '<section class="story-package-card is-empty"><div><span>REVIEW QUEUE</span><h3>Create an episode first</h3><p>Finished shots and AI-found exceptions will appear here.</p></div></section>'
+    _, episode = load(value)
+    issues = _cut_issue_records(value)
+    approval, approved = _cut_approval(episode)
+    if not issues and approved:
+        return '<section class="story-package-card is-approved"><div><span>CUT APPROVED</span><h3>No open review issues</h3><p>The current included shots match your approval. You can deliver the episode from Export.</p></div></section>'
+    if not issues and approval.get('approved_at') and not approved:
+        return '<section class="story-package-card is-review"><div><span>REVIEW QUEUE · CHANGED</span><h3>Approve the cut again</h3><p>The included shots changed after the last approval. Review the current screening room, then approve the cut again.</p></div></section>'
+    if not issues:
+        return '<section class="story-package-card is-review"><div><span>REVIEW QUEUE · READY</span><h3>Approve the cut when ready</h3><p>All included shots have finished takes and no saved exceptions. Review the screening room, then approve the cut.</p></div></section>'
+    rows = []
+    for item in issues[:24]:
+        severity = html.escape(str(item.get('severity', 'medium')).upper())
+        shot = html.escape(str(item.get('shot_id') or 'Episode'))
+        scene = html.escape(str(item.get('scene') or ''))
+        issue = html.escape(str(item.get('issue') or 'Needs attention'))
+        fix = html.escape(str(item.get('fix') or 'Review this item before approving the cut.'))
+        rows.append(
+            f'<li><div><strong>{shot}</strong><span class="review-issue-scene">{scene}</span>'
+            f'<span class="review-issue-severity">{severity}</span></div><p>{issue}</p><small>{fix}</small></li>'
+        )
+    approval_note = 'Resolve these items, then approve the cut.' if not approved else 'The cut changed after approval; resolve the current items and approve it again.'
+    return (
+        '<section class="review-issue-queue">'
+        '<div class="review-issue-heading"><div><span>REVIEW BY EXCEPTION</span>'
+        f'<h3>{len(issues)} open issue(s)</h3><p>{html.escape(approval_note)}</p></div>'
+        '<span class="review-issue-count">NEXT ACTION</span></div>'
+        '<ol>' + ''.join(rows) + '</ol></section>'
+    )
+
+
+def approve_cut(value):
+    """Persist the third approval gate once the exception queue is clear."""
+    if not value:
+        raise ValueError('Choose an episode first.')
+    issues = _cut_issue_records(value)
+    if issues:
+        raise ValueError(f'Fix {len(issues)} review issue(s) before approving the cut.')
+    path, episode = load(value)
+    workflow = episode.setdefault('workflow', {})
+    approvals = workflow.setdefault('approvals', {})
+    approvals['cut'] = {
+        'version': 1,
+        'approved_at': core.now_iso(),
+        'signature': _cut_signature(episode),
+        'issue_count': 0,
+    }
+    core.save_episode(path, episode)
+    return review_issue_queue_html(value), 'Cut approved. Next: open Export to create the YouTube delivery package.'
+
+
 def _episode_stage_snapshot(value):
     """Return the small creative state model used by Home.
 
@@ -1394,12 +1622,14 @@ def _episode_stage_snapshot(value):
     cast_material_ready = cast_style_state['ready']
     cast_ready = bool(cast_material_ready and cast_style_approved)
     production_ready = bool(included and len(rendered) == len(included))
-    review_ready = bool(shots and unrated == 0)
+    cut_approval, cut_approved = _cut_approval(episode)
+    cut_issues = _cut_issue_records_for_episode(project, episode)
+    review_ready = bool(shots and not cut_issues and cut_approved)
     stages = [
         ('Story', story_ready, ('Approved' if story_ready else f'{scene_count} scene(s) · {len(shots)} shot(s)')),
         ('Cast & style', cast_ready, ('Approved' if cast_ready else f'{len(characters)} character(s) · {reference_count} reference(s)')),
         ('Production', production_ready, f'{len(rendered)}/{len(included)} shots ready'),
-        ('Review', review_ready, 'All shots reviewed' if review_ready else f'{unrated} decision(s) left'),
+        ('Review', review_ready, 'Cut approved' if review_ready else f'{len(cut_issues)} issue(s) to resolve'),
         ('Export', exported, 'Delivery ready' if exported else 'Waiting for approved cut'),
     ]
 
@@ -1419,9 +1649,12 @@ def _episode_stage_snapshot(value):
         remaining = max(0, len(included) - len(rendered))
         action, workspace = 'Generate episode', 'create'
         subtitle = f'{remaining} included shot(s) still need a finished take. Drama Studio will render and assemble them for you.'
-    elif not review_ready:
+    elif cut_issues:
         action, workspace = 'Review the episode', 'review'
-        subtitle = f'Review {unrated} remaining shot decision(s), then approve the cut.'
+        subtitle = f'Resolve {len(cut_issues)} review issue(s), then approve the cut.'
+    elif not cut_approved:
+        action, workspace = 'Approve cut', 'review'
+        subtitle = 'All included shots are ready. Review the screening room, then approve the cut.'
     elif not exported:
         action, workspace = 'Export episode', 'export'
         subtitle = 'The cut is ready for the YouTube delivery package.'
@@ -8269,6 +8502,49 @@ def export(value, export_profile='YouTube landscape · 1080p', subtitle_mode=cor
     return str(video), str(video), f'Episode exported as {export_profile} ({size}) with {subtitle_mode.lower()}.'
 
 
+def export_delivery_card_html(value):
+    """Render the single delivery decision shown on the default Export view."""
+    value = value or startup_episode_key()
+    if not value:
+        return '<section class="story-package-card is-empty"><div><span>DELIVERY</span><h3>Create an episode first</h3><p>Your approved cut, subtitle choice, and YouTube preset will appear here.</p></div></section>'
+    path, episode = load(value)
+    rows, preflight_status = export_preflight(value)
+    blockers = [row for row in rows if len(row) >= 4 and str(row[2]) == 'Blocked']
+    _, cut_approved = _cut_approval(episode)
+    exports = episode.get('exports', {}) if isinstance(episode.get('exports', {}), dict) else {}
+    final_value = str(exports.get('final_video', '') or '').strip()
+    final_path = path / final_value if final_value and not Path(final_value).is_absolute() else Path(final_value)
+    profile = str(exports.get('profile', 'YouTube landscape · 1080p') or 'YouTube landscape · 1080p')
+    subtitles = str(exports.get('subtitle_mode', core.EXPORT_SUBTITLE_MODES[0]) or core.EXPORT_SUBTITLE_MODES[0])
+    if blockers:
+        details = ''.join(f'<li>{html.escape(str(row[0]))}: {html.escape(str(row[3]))}</li>' for row in blockers[:3])
+        return (
+            '<section class="story-package-card is-empty"><div><span>DELIVERY · BLOCKED</span>'
+            f'<h3>Fix {len(blockers)} item(s) before export</h3><p>{html.escape(preflight_status)}</p>'
+            f'<ul>{details}</ul></div></section>'
+        )
+    if not cut_approved:
+        return (
+            '<section class="story-package-card is-review"><div><span>DELIVERY · REVIEW GATE</span>'
+            '<h3>Approve the cut before delivery</h3>'
+            f'<p>{html.escape(profile)} · {html.escape(subtitles)} · Preflight is ready. Open Review and approve the current cut.</p>'
+            '</div></section>'
+        )
+    if final_value and final_path.is_file():
+        return (
+            '<section class="story-package-card is-approved"><div><span>DELIVERY READY</span>'
+            '<h3>The latest YouTube package is saved</h3>'
+            f'<p>{html.escape(profile)} · {html.escape(subtitles)} · {html.escape(final_path.name)}</p>'
+            '</div></section>'
+        )
+    return (
+        '<section class="story-package-card is-review"><div><span>DELIVERY · READY</span>'
+        '<h3>Export the approved episode</h3>'
+        f'<p>{html.escape(profile)} · {html.escape(subtitles)} · Preflight passed. Select Export episode to create the video and handoff files.</p>'
+        '</div></section>'
+    )
+
+
 def delivery_manifest_state(value):
     """Expose the latest handoff manifest for the active episode."""
     if not value:
@@ -8594,7 +8870,9 @@ def build_ui():
     .story-package-preview {padding:18px 20px;border:1px solid #334155;border-radius:14px;background:#0f172a;color:#e2e8f0;margin:10px 0}.story-package-preview.is-empty {color:#94a3b8}.story-preview-heading {display:flex;align-items:flex-end;justify-content:space-between;gap:16px}.story-preview-heading span,.story-preview-block span {font-size:10px;font-weight:800;letter-spacing:.11em;color:#fbbf24}.story-preview-heading h3 {font-size:17px;margin:4px 0 0;color:#f8fafc}.story-preview-heading p {font-size:12px;color:#94a3b8;margin:0}.story-preview-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.story-preview-block {padding:12px;border:1px solid #29364b;border-radius:10px;background:#111827}.story-preview-block strong {display:block;font-size:14px;color:#e2e8f0;margin-top:3px}.story-preview-block ul {margin:8px 0 0;padding-left:17px;color:#cbd5e1;font-size:12px;line-height:1.45}.story-preview-block li+li {margin-top:4px}.story-preview-block li::marker {color:#64748b}
     @media(max-width:800px){.story-preview-grid{grid-template-columns:1fr}.story-preview-heading{display:block}.story-preview-heading p{margin-top:5px}}
     @media(max-width:800px){.home-stage-rail{grid-template-columns:1fr 1fr}.home-stage:last-child{grid-column:1/-1}.studio-job-bar .job-meter{display:none}}
-    .cast-board {padding:18px 20px;border:1px solid #334155;border-radius:16px;background:#0f172a;color:#e2e8f0;margin:10px 0 16px}.cast-board-heading,.cast-board-subheading,.cast-card-title {display:flex;align-items:flex-start;justify-content:space-between;gap:14px}.cast-board-kicker,.cast-board-subheading span,.world-card-label,.cast-card-field>span {font-size:10px;font-weight:800;letter-spacing:.11em;color:#fbbf24}.cast-board h3 {font-size:20px;margin:4px 0;color:#f8fafc}.cast-board-heading p {font-size:12px;color:#94a3b8;margin:0}.cast-board-count {font-size:11px;color:#94a3b8;white-space:nowrap}.cast-card-grid,.world-card-grid,.look-field-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:14px}.cast-card {display:grid;grid-template-columns:92px 1fr;gap:12px;border:1px solid #29364b;border-radius:12px;background:#111827;padding:10px}.cast-card-media {min-height:92px}.cast-card-portrait {width:92px;height:112px;object-fit:cover;border-radius:9px;background:#0b1220}.cast-card-placeholder {display:grid;place-items:center;text-align:center;padding:8px;color:#64748b;font-size:11px;border:1px dashed #475569}.cast-card-body {min-width:0}.cast-card-title h4,.world-card h4,.cast-board-subheading h4 {font-size:14px;color:#f8fafc;margin:0}.cast-card-title span {font-size:10px;color:#64748b}.cast-card-badge {font-size:9px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}.cast-card-badge.is-ready {color:#86efac}.cast-card-badge.is-missing {color:#fb7185}.cast-card-description {font-size:11px;line-height:1.4;color:#cbd5e1;margin:9px 0}.cast-card-field {border-top:1px solid #29364b;padding-top:7px;margin-top:7px}.cast-card-field p {font-size:11px;line-height:1.35;color:#cbd5e1;margin:4px 0 0}.cast-card-field small,.world-card small {font-size:10px;line-height:1.4;color:#94a3b8}.cast-board-subheading {border-top:1px solid #29364b;margin-top:18px;padding-top:14px}.cast-board-subheading h4 {margin-top:4px}.world-card,.look-field {border:1px solid #29364b;border-radius:10px;background:#111827;padding:12px}.world-card p,.look-field p {font-size:11px;line-height:1.4;color:#cbd5e1;margin:6px 0}.look-field-grid {grid-template-columns:repeat(4,minmax(0,1fr))}.cast-board-empty,.cast-board-empty-inline {color:#94a3b8}.cast-board-empty-inline {padding:14px;border:1px dashed #475569;border-radius:10px;font-size:12px}.cast-board-empty h3 {margin-top:5px}.cast-board-empty p {font-size:12px;margin:6px 0 0}@media(max-width:800px){.cast-board-heading,.cast-board-subheading,.cast-card-title{display:block}.cast-board-count{display:block;margin-top:8px}.cast-card{grid-template-columns:76px 1fr}.cast-card-portrait{width:76px;height:96px}.look-field-grid{grid-template-columns:1fr 1fr}}'''
+     .cast-board {padding:18px 20px;border:1px solid #334155;border-radius:16px;background:#0f172a;color:#e2e8f0;margin:10px 0 16px}.cast-board-heading,.cast-board-subheading,.cast-card-title {display:flex;align-items:flex-start;justify-content:space-between;gap:14px}.cast-board-kicker,.cast-board-subheading span,.world-card-label,.cast-card-field>span {font-size:10px;font-weight:800;letter-spacing:.11em;color:#fbbf24}.cast-board h3 {font-size:20px;margin:4px 0;color:#f8fafc}.cast-board-heading p {font-size:12px;color:#94a3b8;margin:0}.cast-board-count {font-size:11px;color:#94a3b8;white-space:nowrap}.cast-card-grid,.world-card-grid,.look-field-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:14px}.cast-card {display:grid;grid-template-columns:92px 1fr;gap:12px;border:1px solid #29364b;border-radius:12px;background:#111827;padding:10px}.cast-card-media {min-height:92px}.cast-card-portrait {width:92px;height:112px;object-fit:cover;border-radius:9px;background:#0b1220}.cast-card-placeholder {display:grid;place-items:center;text-align:center;padding:8px;color:#64748b;font-size:11px;border:1px dashed #475569}.cast-card-body {min-width:0}.cast-card-title h4,.world-card h4,.cast-board-subheading h4 {font-size:14px;color:#f8fafc;margin:0}.cast-card-title span {font-size:10px;color:#64748b}.cast-card-badge {font-size:9px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}.cast-card-badge.is-ready {color:#86efac}.cast-card-badge.is-missing {color:#fb7185}.cast-card-description {font-size:11px;line-height:1.4;color:#cbd5e1;margin:9px 0}.cast-card-field {border-top:1px solid #29364b;padding-top:7px;margin-top:7px}.cast-card-field p {font-size:11px;line-height:1.35;color:#cbd5e1;margin:4px 0 0}.cast-card-field small,.world-card small {font-size:10px;line-height:1.4;color:#94a3b8}.cast-board-subheading {border-top:1px solid #29364b;margin-top:18px;padding-top:14px}.cast-board-subheading h4 {margin-top:4px}.world-card,.look-field {border:1px solid #29364b;border-radius:10px;background:#111827;padding:12px}.world-card p,.look-field p {font-size:11px;line-height:1.4;color:#cbd5e1;margin:6px 0}.look-field-grid {grid-template-columns:repeat(4,minmax(0,1fr))}.cast-board-empty,.cast-board-empty-inline {color:#94a3b8}.cast-board-empty-inline {padding:14px;border:1px dashed #475569;border-radius:10px;font-size:12px}.cast-board-empty h3 {margin-top:5px}.cast-board-empty p {font-size:12px;margin:6px 0 0}@media(max-width:800px){.cast-board-heading,.cast-board-subheading,.cast-card-title{display:block}.cast-board-count{display:block;margin-top:8px}.cast-card{grid-template-columns:76px 1fr}.cast-card-portrait{width:76px;height:96px}.look-field-grid{grid-template-columns:1fr 1fr}}
+     .review-issue-queue {padding:18px 20px;border:1px solid #a16207;border-radius:14px;background:#211b10;color:#e2e8f0;margin:8px 0}.review-issue-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.review-issue-heading h3 {font-size:18px;margin:5px 0;color:#f8fafc}.review-issue-heading p {font-size:12px;color:#fbbf24;margin:0}.review-issue-count {font-size:10px;font-weight:800;letter-spacing:.11em;color:#fbbf24}.review-issue-queue ol {display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin:14px 0 0;padding:0;list-style:none;counter-reset:issue}.review-issue-queue li {counter-increment:issue;border:1px solid #4b3a1f;border-radius:10px;background:#17130c;padding:11px}.review-issue-queue li>div {display:flex;align-items:center;gap:8px}.review-issue-queue li strong {color:#f8fafc}.review-issue-scene {font-size:10px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.review-issue-severity {margin-left:auto;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fbbf24}.review-issue-queue li p {font-size:12px;color:#e2e8f0;margin:8px 0 4px}.review-issue-queue li small {font-size:11px;line-height:1.35;color:#94a3b8}@media(max-width:800px){.review-issue-heading{display:block}.review-issue-count{display:block;margin-top:8px}}
+     '''
     theme = gr.themes.Soft(primary_hue='amber', neutral_hue='slate')
     with gr.Blocks(title='Drama Studio • Personal cinema', theme=theme, css=css) as app:
         active = gr.State(None)
@@ -8828,6 +9106,10 @@ def build_ui():
                     check_continuity_button = gr.Button('Run continuity check')
                     ai_continuity_button = gr.Button('AI continuity review')
             with gr.Tab('Review', id='review'):
+                review_issue_queue = gr.HTML(value=review_issue_queue_html(startup_value))
+                with gr.Row():
+                    approve_cut_button = gr.Button('Approve cut', variant='primary', scale=1)
+                    cut_approval_status = gr.Textbox(label='Next step', value='Resolve the review queue, then approve the cut.', interactive=False, scale=3)
                 with gr.Row():
                     with gr.Column(scale=2):
                         player = gr.Video(label='Screening room', interactive=False, height=390)
@@ -8837,14 +9119,14 @@ def build_ui():
                             take_rating = gr.Dropdown(list(TAKE_RATINGS), value='Unrated', label='Take decision', scale=1)
                             take_review_notes = gr.Textbox(label='Review notes', placeholder='Continuity, performance, lip sync, or edit note…', scale=2)
                             save_take_review_button = gr.Button('Save review', scale=1)
-                        with gr.Accordion('AI visual review · Qwen3.8-27B', open=False):
+                        with gr.Accordion('AI visual review · Qwen3.8-27B', open=False, elem_classes=['advanced-review-panel']):
                             gr.Markdown('Send one representative frame to the configured local LM Studio vision model. The result is saved against this take with its frame, focus, model, and orchestrator job so the editorial decision can be reproduced.')
                             with gr.Row():
                                 visual_review_focus = gr.Dropdown(list(VISUAL_REVIEW_FOCUSES), value=VISUAL_REVIEW_FOCUSES[0], label='Review focus', scale=2)
                                 visual_review_button = gr.Button('Run AI visual review', variant='secondary', scale=1)
                             visual_review_status = gr.Textbox(label='Visual review status', value='Choose a rendered take, then run the local visual review.', interactive=False)
                             visual_review_output = gr.Markdown()
-                        with gr.Accordion('Episode AI review pass · Qwen3.8-27B', open=False):
+                        with gr.Accordion('Episode AI review pass · Qwen3.8-27B', open=False, elem_classes=['advanced-review-panel']):
                             gr.Markdown('Review the current rendered take for every shot in order. The pass extracts one representative frame per shot, saves each review with its output fingerprint, and uses the same pause, resume, and safe-stop behavior as the other supervised passes.')
                             with gr.Row():
                                 visual_review_scope = gr.Dropdown(list(VISUAL_REVIEW_SCOPES), value=VISUAL_REVIEW_SCOPES[0], label='Review scope', scale=2)
@@ -8855,17 +9137,17 @@ def build_ui():
                                 visual_review_batch_cancel_button = gr.Button('Stop', variant='stop')
                             visual_review_batch_status = gr.Textbox(label='Episode visual review pass', value='Run review preflight after rendering shots.', interactive=False)
                             visual_review_batch_table = gr.Dataframe(headers=['Shot', 'Shot id', 'Result', 'Details'], value=[], interactive=False, type='array', label='Episode review readiness')
-                        with gr.Row():
+                        with gr.Row(elem_classes=['advanced-review-panel']):
                             compare_takes = gr.Button('Compare takes')
                             take_board_status = gr.Textbox(label='Take review', interactive=False, scale=2)
-                        take_board = gr.Image(label='Take comparison', type='filepath', interactive=False, height=240)
-                        with gr.Accordion('AI storyboard still · ComfyUI', open=False):
+                        take_board = gr.Image(label='Take comparison', type='filepath', interactive=False, height=240, elem_classes=['advanced-review-panel'])
+                        with gr.Accordion('AI storyboard still · ComfyUI', open=False, elem_classes=['advanced-review-panel']):
                             gr.Markdown('Generate a landscape SDXL frame from the saved shot direction before using video time. The endpoint, checkpoint, and identity mode come from **Characters → Generate a local character reference**; the still is saved with its prompt, seed, reference, and provider job.')
                             with gr.Row():
                                 shot_storyboard_generate_button = gr.Button('Generate storyboard still', variant='secondary', scale=1)
                                 shot_storyboard_status = gr.Textbox(label='Storyboard still', value='Select a shot, then generate a planning frame.', interactive=False, scale=3)
                             shot_storyboard_frame = gr.Image(label='Selected shot storyboard', type='filepath', interactive=False, height=240)
-                        with gr.Row():
+                        with gr.Row(elem_classes=['advanced-review-panel']):
                             capture_frame = gr.Dropdown(['First frame', 'Last frame'], value='First frame', label='Capture frame', scale=1)
                             capture_frame_button = gr.Button('Save frame to cast', scale=1)
                         use = gr.Button('Use this take in the episode')
@@ -8887,7 +9169,7 @@ def build_ui():
                             scene_filter = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Scene', scale=1, info='Focus the browser on one scene.')
                             shot_filter = gr.Dropdown(list(SHOT_FILTERS), value=SHOT_FILTERS[0], label='Show', scale=1)
                             shot_browser_status = gr.Textbox(label='Shot browser', interactive=False, scale=2)
-                    with gr.Column(scale=1, visible=False) as review_tools_column:
+                    with gr.Column(scale=1, visible=False, elem_classes=['advanced-review-panel']) as review_tools_column:
                         character = gr.Dropdown(choices=[], label='Cast', multiselect=True, info='Select every adult visible in this shot. The first selected cast member supplies the primary voice label.')
                         reference_choice = gr.Dropdown(choices=[], label='Reference to use', info='Choose a saved angle or wardrobe reference for this shot.')
                         with gr.Row():
@@ -9040,16 +9322,19 @@ def build_ui():
                     voice_preview = gr.Audio(label='Generated voice preview', type='filepath', interactive=False)
                 gr.Markdown('Select a character to load and edit their reference board, appearance, and voice direction. Renaming preserves their links to shots.')
             with gr.Tab('Export', id='export'):
+                export_delivery_card = gr.HTML(value=export_delivery_card_html(startup_value))
+                export_tools_toggle = gr.Checkbox(label='Show advanced export tools', value=False, info='Open the timeline editor, recovery controls, render settings, audio bed, and detailed preflight results.')
+                export_tools_style = gr.HTML(value=advanced_export_tools_style(False))
                 summary = gr.Textbox(label='Episode progress', lines=7, interactive=False)
                 gr.Markdown('The shot board defines the cut order. All shots must have a completed take. Export preflight checks the included media before assembly; subtitles use measured durations when available.')
-                with gr.Row():
+                with gr.Row(elem_classes=['advanced-export-panel']):
                     storyboard_button = gr.Button('Refresh storyboard', visible=False)
                     storyboard_status = gr.Textbox(label='Storyboard status', interactive=False)
-                storyboard = gr.Image(label='Storyboard / cut review', type='filepath', interactive=False)
-                with gr.Row():
+                storyboard = gr.Image(label='Storyboard / cut review', type='filepath', interactive=False, elem_classes=['advanced-export-panel'])
+                with gr.Row(elem_classes=['advanced-export-panel']):
                     timeline_button = gr.Button('Refresh cut timeline', visible=False)
                     timeline_status = gr.Textbox(label='Timeline status', interactive=False)
-                timeline = gr.Image(label='Editorial cut timeline', type='filepath', interactive=False, height=300)
+                timeline = gr.Image(label='Editorial cut timeline', type='filepath', interactive=False, height=300, elem_classes=['advanced-export-panel'])
                 timeline_table = gr.Dataframe(
                     headers=CUT_TIMELINE_HEADERS,
                     datatype=['number', 'str', 'str', 'bool', 'number', 'number', 'number', 'number', 'str', 'str', 'str', 'str', 'str'],
@@ -9057,12 +9342,13 @@ def build_ui():
                     interactive=True,
                     type='array',
                     label='Editable cut timeline · order, inclusion, and duration are saved to the episode',
+                    elem_classes=['advanced-export-panel'],
                 )
-                with gr.Row():
+                with gr.Row(elem_classes=['advanced-export-panel']):
                     load_timeline_table_button = gr.Button('Reload timeline rows', visible=False)
                     save_timeline_button = gr.Button('Save editorial changes', variant='primary')
                     timeline_table_status = gr.Textbox(label='Timeline editor', value='Change Order, Include, Duration (s), or Transition, then save.', interactive=False, scale=3)
-                with gr.Accordion('AI editorial cut plan · local writer', open=False):
+                with gr.Accordion('AI editorial cut plan · local writer', open=False, elem_classes=['advanced-export-panel']):
                     gr.Markdown('Ask the local writer to compare rendered shots, saved visual reviews, dialogue, and media facts. The plan is review-only until you explicitly apply it; existing human take ratings are preserved.')
                     with gr.Row():
                         ai_cut_plan_button = gr.Button('Draft AI cut plan', variant='secondary')
@@ -9070,18 +9356,18 @@ def build_ui():
                         ai_cut_status = gr.Textbox(label='AI cut plan status', value='Render shots, then draft a local editorial plan.', interactive=False, scale=3)
                     ai_cut_summary = gr.Markdown()
                     ai_cut_table = gr.Dataframe(headers=AI_CUT_HEADERS, value=[], interactive=False, type='array', label='AI editorial recommendations')
-                with gr.Row():
+                with gr.Row(elem_classes=['advanced-export-panel']):
                     backup_button = gr.Button('Export project backup')
                     backup_status = gr.Textbox(label='Backup status', interactive=False)
-                backup_file = gr.File(label='Download project backup', interactive=False)
-                with gr.Accordion('Revision history · undo a saved episode edit', open=False):
+                backup_file = gr.File(label='Download project backup', interactive=False, elem_classes=['advanced-export-panel'])
+                with gr.Accordion('Revision history · undo a saved episode edit', open=False, elem_classes=['advanced-export-panel']):
                     gr.Markdown('Every meaningful episode save keeps a compact JSON revision. Restore one to recover a previous script, shot list, cast assignment, or export setting without touching the media files.')
                     with gr.Row():
                         revision_selector = gr.Dropdown(choices=[], label='Saved episode revision', scale=3)
                         refresh_revisions_button = gr.Button('Refresh revisions', scale=1, visible=False)
                         restore_revision_button = gr.Button('Restore selected revision', variant='secondary', scale=1)
                     revision_status = gr.Textbox(label='Revision status', value='No revisions loaded.', interactive=False)
-                with gr.Accordion('Render settings', open=False):
+                with gr.Accordion('Render settings', open=False, elem_classes=['advanced-export-panel']):
                     gr.Markdown('Use 768×448 for the normal landscape preset. If the RTX 5060 runs out of memory, save 512×288 and profile 4, then generate a short test again.')
                     with gr.Row():
                         render_resolution = gr.Dropdown(['768x448', '512x288'], label='Resolution', value='768x448')
@@ -9092,7 +9378,7 @@ def build_ui():
                 with gr.Row():
                     export_profile = gr.Dropdown(list(core.EXPORT_PROFILES.keys()), value='YouTube landscape · 1080p', label='Delivery profile', info='Saved with the episode so exports are repeatable.')
                     export_subtitles = gr.Dropdown(list(core.EXPORT_SUBTITLE_MODES), value=core.EXPORT_SUBTITLE_MODES[0], label='Subtitles')
-                with gr.Accordion('Music and ambience bed', open=False):
+                with gr.Accordion('Music and ambience bed', open=False, elem_classes=['advanced-export-panel']):
                     gr.Markdown('Add a permitted local music or ambience file for the episode. The bed loops to the final cut, is mixed under dialogue and shot audio, and is saved with the export metadata. Leave it empty for shot audio only.')
                     with gr.Row():
                         audio_bed_upload = gr.Audio(label='Episode music / ambience', sources=['upload'], type='filepath', scale=3)
@@ -9102,7 +9388,7 @@ def build_ui():
                         save_audio_bed_button = gr.Button('Save audio bed', variant='secondary')
                         clear_audio_bed_button = gr.Button('Clear audio bed')
                         audio_bed_status = gr.Textbox(label='Audio bed status', value='No episode audio bed saved. Export will use shot audio only.', interactive=False, scale=3)
-                with gr.Accordion('Supervised production pipeline', open=False):
+                with gr.Accordion('Supervised production pipeline', open=False, elem_classes=['advanced-export-panel']):
                     gr.Markdown('Run the episode in order: validate the queue, optionally generate storyboard stills, generate missing saved dialogue audio, render the selected shots, then assemble the delivery file. Every stage is persisted and can be recovered from the orchestration history. Pause waits between shots or stages; Stop finishes the active stage.')
                     with gr.Row():
                         production_scope = gr.Dropdown(list(BATCH_SCOPES), value='Included cut only', label='Pipeline shot scope', info='Included cut only is the safest delivery run.', scale=2)
@@ -9123,10 +9409,10 @@ def build_ui():
                         production_resume_button = gr.Button('Resume last interrupted pipeline', variant='secondary')
                         production_resume_status = gr.Textbox(label='Recovery status', value='No interrupted production pipeline with saved settings is available.', interactive=False, scale=3)
                     production_status = gr.Textbox(label='Production pipeline status', value='Choose a scope, then run the pipeline preflight.', interactive=False)
-                with gr.Row():
+                with gr.Row(elem_classes=['advanced-export-panel']):
                     export_preflight_button = gr.Button('Preflight export')
                     export_preflight_status = gr.Textbox(label='Export readiness', value='Run an export check before assembling the episode.', interactive=False, scale=3)
-                export_preflight_table = gr.Dataframe(headers=['Item', 'State', 'Result', 'Details'], interactive=False, type='array', label='Export gate')
+                export_preflight_table = gr.Dataframe(headers=['Item', 'State', 'Result', 'Details'], interactive=False, type='array', label='Export gate', elem_classes=['advanced-export-panel'])
                 assemble = gr.Button('Export episode', variant='primary')
                 final = gr.Video(label='Episode screening', interactive=False)
                 download = gr.File(label='Download episode')
@@ -9134,7 +9420,7 @@ def build_ui():
                 manifest_status = gr.Textbox(label='Handoff manifest', value='No delivery manifest yet. Export an episode to create one.', interactive=False)
                 edit_list_file = gr.File(label='Edit decision list (CSV)', interactive=False)
                 edit_list_status = gr.Textbox(label='Edit list', value='Export an episode to create a portable shot-timing CSV.', interactive=False)
-                with gr.Row():
+                with gr.Row(elem_classes=['advanced-export-panel']):
                     delivery_package_button = gr.Button('Create delivery package')
                     delivery_package_file = gr.File(label='Download delivery package', interactive=False, scale=2)
                     delivery_package_status = gr.Textbox(label='Delivery package', value='Export an episode, then create a compact handoff ZIP.', interactive=False, scale=2)
@@ -9248,6 +9534,8 @@ def build_ui():
         ui_refresh_timer.tick(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(cast_style_workspace_html, project, cast_style_workspace, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(review_issue_queue_html, project, review_issue_queue, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(export_delivery_card_html, project, export_delivery_card, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         system_check_button.click(runtime_diagnostics, outputs=runtime_outputs).then(
             run_provider_benchmark,
@@ -9284,6 +9572,8 @@ def build_ui():
         # dropdown's pre-hydration None value during page load; resolving the
         # saved episode directly keeps the whole studio hydrated on first paint.
         app.load(lambda: visual_review_preflight(startup_episode_key(), VISUAL_REVIEW_SCOPES[0], 'http://127.0.0.1:1234', ''), outputs=[visual_review_batch_table, visual_review_batch_status])
+        app.load(lambda: review_issue_queue_html(startup_episode_key()), outputs=review_issue_queue)
+        app.load(lambda: export_delivery_card_html(startup_episode_key()), outputs=export_delivery_card)
         app.load(lambda: ai_cut_plan_state(startup_episode_key()), outputs=[ai_cut_table, ai_cut_status, ai_cut_summary])
         app.load(lambda: scene_filter_options(startup_episode_key(), ALL_SCENES), outputs=batch_scene)
         app.load(lambda: scene_filter_options(startup_episode_key(), ALL_SCENES), outputs=production_scene)
@@ -9324,9 +9614,12 @@ def build_ui():
         project.change(cast_style_workspace_html, project, cast_style_workspace, queue=False, show_progress='hidden')
         project.change(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         project.change(guided_generation_options_state, project, guided_generation_options_outputs, queue=False, show_progress='hidden')
+        project.change(review_issue_queue_html, project, review_issue_queue, queue=False, show_progress='hidden')
+        project.change(export_delivery_card_html, project, export_delivery_card, queue=False, show_progress='hidden')
         advanced_tools_toggle.change(advanced_create_focus_style, [advanced_tools_toggle, advanced_create_focus], advanced_tools_style, queue=False, show_progress='hidden')
         advanced_create_focus.change(advanced_create_focus_style, [advanced_tools_toggle, advanced_create_focus], advanced_tools_style, queue=False, show_progress='hidden')
         character_tools_toggle.change(advanced_character_tools_style, character_tools_toggle, character_tools_style, queue=False, show_progress='hidden')
+        export_tools_toggle.change(advanced_export_tools_style, export_tools_toggle, export_tools_style, queue=False, show_progress='hidden')
         review_tools_toggle.change(
             advanced_review_tools_visibility,
             review_tools_toggle,
@@ -9364,7 +9657,7 @@ def build_ui():
         project.change(edit_list_state, project, [edit_list_file, edit_list_status])
         project.change(delivery_package_state, project, [delivery_package_file, delivery_package_status])
         project.change(revision_choices, project, revision_selector)
-        project.select(board, project, board_outputs).then(episode_status, project, status).then(load_workflow, project, [render_resolution, render_profile, render_steps]).then(load_export_settings, project, [export_profile, export_subtitles]).then(saved_preset_choices, project, saved_preset).then(lambda: (None, None), outputs=[final, download]).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(build_cut_timeline, project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs).then(scene_filter_options, [project, scene_filter], scene_filter).then(scene_filter_options, [project, batch_scene], batch_scene).then(scene_filter_options, [project, production_scene], production_scene).then(refresh_shot_browser, [project, shot_search, shot_filter, selected, scene_filter], shot_browser_outputs).then(dialogue_audio_state, [project, selected], dialogue_audio_outputs).then(load_shot_sound_effect, [project, selected], sound_effect_outputs).then(transcript_state, [project, selected], transcript_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(batch_history, project, [batch_history_table, batch_history_status]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output]).then(dashboard, project, dashboard_outputs).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
+        project.select(board, project, board_outputs).then(episode_status, project, status).then(load_workflow, project, [render_resolution, render_profile, render_steps]).then(load_export_settings, project, [export_profile, export_subtitles]).then(saved_preset_choices, project, saved_preset).then(lambda: (None, None), outputs=[final, download]).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(build_cut_timeline, project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs).then(scene_filter_options, [project, scene_filter], scene_filter).then(scene_filter_options, [project, batch_scene], batch_scene).then(scene_filter_options, [project, production_scene], production_scene).then(refresh_shot_browser, [project, shot_search, shot_filter, selected, scene_filter], shot_browser_outputs).then(dialogue_audio_state, [project, selected], dialogue_audio_outputs).then(load_shot_sound_effect, [project, selected], sound_effect_outputs).then(transcript_state, [project, selected], transcript_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(review_issue_queue_html, project, review_issue_queue).then(export_delivery_card_html, project, export_delivery_card).then(batch_history, project, [batch_history_table, batch_history_status]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output]).then(dashboard, project, dashboard_outputs).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
         project.select(edit_list_state, project, [edit_list_file, edit_list_status])
         project.select(cast_ai_state, project, [cast_ai_table, cast_ai_status])
         project.select(visual_review_preflight, [project, visual_review_scope, lmstudio_endpoint, lmstudio_model], [visual_review_batch_table, visual_review_batch_status])
@@ -9376,7 +9669,7 @@ def build_ui():
         project.change(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas)
         project.change(shot_strip_html, [project, selected], shot_strip)
         project.change(provider_benchmark_snapshot, project, provider_benchmark_outputs)
-        refresh.click(board, [project, selected], board_outputs).then(shot_strip_html, [project, selected], shot_strip).then(saved_preset_choices, project, saved_preset).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(build_cut_timeline, project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs).then(scene_filter_options, [project, batch_scene], batch_scene).then(scene_filter_options, [project, production_scene], production_scene).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(batch_history, project, [batch_history_table, batch_history_status]).then(dashboard, project, dashboard_outputs).then(lambda: gr.Dropdown(choices=choices(), value=None), outputs=template_episode).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
+        refresh.click(board, [project, selected], board_outputs).then(shot_strip_html, [project, selected], shot_strip).then(saved_preset_choices, project, saved_preset).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(build_cut_timeline, project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs).then(scene_filter_options, [project, batch_scene], batch_scene).then(scene_filter_options, [project, production_scene], production_scene).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(review_issue_queue_html, project, review_issue_queue).then(export_delivery_card_html, project, export_delivery_card).then(batch_history, project, [batch_history_table, batch_history_status]).then(dashboard, project, dashboard_outputs).then(lambda: gr.Dropdown(choices=choices(), value=None), outputs=template_episode).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
         refresh.click(cast_ai_state, project, [cast_ai_table, cast_ai_status])
         refresh.click(ai_cut_plan_state, project, [ai_cut_table, ai_cut_status, ai_cut_summary])
         refresh.click(dialogue_audio_preflight, [project, dialogue_audio_scope], [dialogue_audio_preflight_table, dialogue_audio_batch_status])
@@ -9483,6 +9776,13 @@ def build_ui():
         ).then(cast_style_workspace_html, project, cast_style_workspace).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
             guided_generation_state, project, guided_generation_outputs
         ).then(guided_generation_options_state, project, guided_generation_options_outputs)
+        approve_cut_button.click(
+            guard(approve_cut),
+            project,
+            [review_issue_queue, cut_approval_status],
+        ).then(home_view, project, home_outputs).then(workflow_map, project, workflow_outputs).then(
+            workflow_canvas_html, project, workflow_canvas
+        )
         ai_queue_button.click(guard(draft_queue_with_ai), [project, lmstudio_endpoint, lmstudio_model], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         draft_queue_button.click(guard(draft_story_queue), [project, queue_coverage], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         save_beats_button.click(guard(save_story_plan), [project, beat_table], [status, story_plan_preview, beat_table, queue_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
@@ -9597,8 +9897,8 @@ def build_ui():
         # initial board can populate the cast dropdown without a startup race.
         character.change(reference_options, [project, character, selected], reference_choice).then(speaker_options, [project, character, selected], speaker)
         takes.change(guard(show_take), [project, selected, takes], player).then(take_review_state, [project, selected, takes], [take_rating, take_review_notes]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output]).then(media_summary, [project, selected, takes], media_status)
-        save_take_review_button.click(guard(save_take_review), [project, selected, takes, take_rating, take_review_notes], status).then(guard(take_choices), [project, selected], takes).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output])
-        visual_review_button.click(ai_visual_review_live, [project, selected, takes, lmstudio_endpoint, lmstudio_model, visual_review_focus], [visual_review_status, visual_review_output], concurrency_limit=1).then(guard(build_take_board), [project, selected], [take_board, take_board_status])
+        save_take_review_button.click(guard(save_take_review), [project, selected, takes, take_rating, take_review_notes], status).then(guard(take_choices), [project, selected], takes).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output]).then(review_issue_queue_html, project, review_issue_queue).then(home_view, project, home_outputs)
+        visual_review_button.click(ai_visual_review_live, [project, selected, takes, lmstudio_endpoint, lmstudio_model, visual_review_focus], [visual_review_status, visual_review_output], concurrency_limit=1).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(review_issue_queue_html, project, review_issue_queue)
         visual_review_batch_preflight_button.click(visual_review_preflight, [project, visual_review_scope, lmstudio_endpoint, lmstudio_model], [visual_review_batch_table, visual_review_batch_status])
         visual_review_scope.change(visual_review_preflight, [project, visual_review_scope, lmstudio_endpoint, lmstudio_model], [visual_review_batch_table, visual_review_batch_status])
         visual_review_batch_button.click(
@@ -9606,7 +9906,7 @@ def build_ui():
             [project, visual_review_scope, lmstudio_endpoint, lmstudio_model, visual_review_focus],
             [visual_review_batch_table, visual_review_batch_status],
             concurrency_limit=1,
-        ).then(batch_history, project, [batch_history_table, batch_history_status]).then(guard(build_take_board), [project, selected], [take_board, take_board_status])
+        ).then(batch_history, project, [batch_history_table, batch_history_status]).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(review_issue_queue_html, project, review_issue_queue)
         visual_review_batch_pause_button.click(request_batch_pause, outputs=visual_review_batch_status)
         visual_review_batch_resume_button.click(request_batch_resume, outputs=visual_review_batch_status)
         visual_review_batch_cancel_button.click(request_batch_cancel, outputs=visual_review_batch_status)
@@ -9620,7 +9920,7 @@ def build_ui():
         earlier.click(guard(lambda value,key:move_shot(value,key,-1)), [project, selected], status).then(guard(board), [project, selected], board_outputs)
         later.click(guard(lambda value,key:move_shot(value,key,1)), [project, selected], status).then(guard(board), [project, selected], board_outputs)
         use.click(guard(use_take), [project, selected, takes], status).then(guard(board), [project, selected], board_outputs).then(guard(select_shot), [project, selected], editor_outputs).then(dialogue_audio_state, [project, selected], dialogue_audio_outputs).then(load_shot_sound_effect, [project, selected], sound_effect_outputs).then(guard(reference_options), [project, character, selected], reference_choice).then(guard(take_choices), [project, selected], takes).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(take_review_state, [project, selected, takes], [take_rating, take_review_notes]).then(media_summary, [project, selected, takes], media_status)
-        render.click(generate_live, [project, selected], [player, status], concurrency_limit=1).then(guard(board), [project, selected], board_outputs).then(shot_strip_html, [project, selected], shot_strip).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(guard(take_choices), [project, selected], takes).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(take_review_state, [project, selected, takes], [take_rating, take_review_notes]).then(shot_preflight, [project, selected], [preflight_table, preflight_status]).then(media_summary, [project, selected, takes], media_status).then(guard(build_storyboard), project, [storyboard, storyboard_status]).then(guard(build_cut_timeline), project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs)
+        render.click(generate_live, [project, selected], [player, status], concurrency_limit=1).then(guard(board), [project, selected], board_outputs).then(shot_strip_html, [project, selected], shot_strip).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(review_issue_queue_html, project, review_issue_queue).then(export_delivery_card_html, project, export_delivery_card).then(guard(take_choices), [project, selected], takes).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(take_review_state, [project, selected, takes], [take_rating, take_review_notes]).then(shot_preflight, [project, selected], [preflight_table, preflight_status]).then(media_summary, [project, selected, takes], media_status).then(guard(build_storyboard), project, [storyboard, storyboard_status]).then(guard(build_cut_timeline), project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs)
         generate_variants_button.click(
             generate_variants_live,
             [project, selected, variant_count],
@@ -9648,7 +9948,7 @@ def build_ui():
             queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]
         ).then(export_preflight, project, [export_preflight_table, export_preflight_status]
         ).then(dashboard, project, dashboard_outputs)
-        assemble.click(guard(export), [project, export_profile, export_subtitles], [final, download, status]).then(delivery_manifest_state, project, [manifest_file, manifest_status]).then(edit_list_state, project, [edit_list_file, edit_list_status]).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status])
+        assemble.click(guard(export), [project, export_profile, export_subtitles], [final, download, status]).then(delivery_manifest_state, project, [manifest_file, manifest_status]).then(edit_list_state, project, [edit_list_file, edit_list_status]).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(export_delivery_card_html, project, export_delivery_card).then(review_issue_queue_html, project, review_issue_queue).then(home_view, project, home_outputs)
         delivery_package_button.click(guard(export_delivery_package), project, [delivery_package_file, delivery_package_status])
         production_stop_button.click(request_batch_cancel, outputs=production_status)
         production_pause_button.click(request_batch_pause, outputs=production_status)

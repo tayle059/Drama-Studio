@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.17 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.18 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -420,9 +420,27 @@ The Create information-architecture slice is also implemented:
   delivery. Only the selected inspector is shown unless the user explicitly
   chooses to show all advanced tools.
 
+The Review and Export simplification slice is now implemented:
+
+- Review leads with a persisted **Review by exception** queue. Included shots
+  with missing renders, failed media, unresolved take decisions, or saved
+  medium/high AI review issues are listed with a plain-language repair action;
+  passing shots stay out of the queue.
+- **Approve cut** records a fingerprint of the current included cut. A later
+  render, edit, review, or timeline change automatically reopens the gate.
+- Export leads with a delivery card showing preflight blockers, the saved
+  YouTube preset, subtitle choice, and the one **Export episode** action.
+  Timeline editing, render settings, audio bed, supervised pipeline, backup,
+  and detailed preflight controls remain available behind **Show advanced
+  export tools**.
+- Regression coverage now protects the cut issue queue, cut approval
+  invalidation, and advanced export visibility.
+
 The next implementation order is:
 
-1. simplify Review to an issue queue and Export to one delivery action.
+1. split the monolithic UI module into the planned `ui/`, `workflows/`,
+   `repositories/`, and `presenters/` packages while keeping adapters for the
+   existing tested callbacks.
 
 Each step must preserve existing episode JSON/media, keep the orchestrator as
 the only model-switching layer, and add a focused regression test before the
