@@ -1480,6 +1480,15 @@ class CinemaTests(unittest.TestCase):
     def test_startup_episode_key_selects_first_episode(self):
         self.assertEqual(app.startup_episode_key(), 'test')
 
+    def test_episode_repository_backing_shell_accessors(self):
+        from repositories.episodes import EpisodeRepository
+
+        self.assertIsInstance(app.EPISODE_REPOSITORY, EpisodeRepository)
+        self.assertEqual(app.EPISODE_REPOSITORY.path('test'), self.project)
+        self.assertEqual(app.EPISODE_REPOSITORY.load('test')[1]['metadata']['title'], 'Test')
+        self.assertEqual(app.EPISODE_REPOSITORY.choices(), [('Test', 'test')])
+        self.assertIn('Test ready · 0 shots · 0/0 rendered', app.EPISODE_REPOSITORY.status('test'))
+
     def test_story_plan_drafts_idempotent_render_queue(self):
         status, preview, rows, _ = app.create_story_plan('test', 'A secret arrives at the wrong door.', 60)
         self.assertIn('12-beat plan', status)

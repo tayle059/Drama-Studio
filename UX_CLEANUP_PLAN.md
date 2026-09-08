@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.23 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.24 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -471,6 +471,9 @@ The first code-separation slice is now implemented:
   documented Transformers/tokenizers compatibility pair. The first fresh
   establishing, dialogue, and reaction shots completed locally and are recorded
   in the three-shot validation report.
+- Episode path, load, choice, and status access now run through the tested
+  `repositories/episodes.py` adapter, preserving the current shell callbacks
+  while making persistence reusable by the packaged desktop surface.
 
 The next implementation order is:
 

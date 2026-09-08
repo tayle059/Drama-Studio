@@ -38,6 +38,7 @@ from whisper_runtime import WhisperRuntime
 from model_setup import inspect_paths, model_reference
 from PIL import Image, ImageDraw, ImageOps
 from presenters.home import render_home
+from repositories.episodes import EpisodeRepository
 from ui.visibility import (
     ADVANCED_CREATE_FOCUSES,
     advanced_character_tools_style,
@@ -65,6 +66,7 @@ BATCH_PAUSE = threading.Event()
 # lets the shared job bar distinguish a run that is executing in this process
 # from one left active by a previous session without guessing from timestamps.
 LIVE_PARENT_RUNS = set()
+EPISODE_REPOSITORY = EpisodeRepository(core)
 REPLAYABLE_ORCHESTRATION_KINDS = {
     'video_render',
     'shot_storyboard',
@@ -591,20 +593,15 @@ def camera_preset_camera_fields(value, key):
 
 
 def episode_path(value):
-    path = core.resolve_project(value)
-    if not path.is_relative_to(core.EPISODES_ROOT.resolve()):
-        raise ValueError('Choose an episode in this studio.')
-    return path
+    return EPISODE_REPOSITORY.path(value)
 
 
 def load(value):
-    path = episode_path(value)
-    return path, core.load_episode(path)[1]
+    return EPISODE_REPOSITORY.load(value)
 
 
 def choices():
-    return [(core.load_episode(p)[1]['metadata']['title'], p.name)
-            for p in sorted(core.EPISODES_ROOT.glob('*')) if (p / 'episode.json').exists()]
+    return EPISODE_REPOSITORY.choices()
 
 
 def startup_episode_key():
@@ -622,13 +619,7 @@ def startup_shot_key(value=None):
 
 
 def episode_status(value):
-    if not value:
-        return 'Create an episode to begin.'
-    path, ep = load(value)
-    shots = sorted(ep['shots'], key=lambda s: s['order'])
-    rendered = sum(s.get('status') == 'rendered' for s in shots)
-    seconds = sum(s.get('frames', 0) for s in shots) / ep['workflow']['fps']
-    return f'{ep["metadata"]["title"]} ready · {len(shots)} shots · {rendered}/{len(shots)} rendered · {seconds:.1f}s planned cut.'
+    return EPISODE_REPOSITORY.status(value)
 
 
 def dashboard(value):
