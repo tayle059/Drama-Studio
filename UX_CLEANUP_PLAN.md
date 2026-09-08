@@ -425,7 +425,8 @@ The Review and Export simplification slice is now implemented:
 - Review leads with a persisted **Review by exception** queue. Included shots
   with missing renders, failed media, unresolved take decisions, or saved
   medium/high AI review issues are listed with a plain-language repair action;
-  passing shots stay out of the queue.
+  passing shots stay out of the queue. Each issue can be accepted, prepared
+  for regeneration, or opened in the advanced shot editor.
 - **Approve cut** records a fingerprint of the current included cut. A later
   render, edit, review, or timeline change automatically reopens the gate.
 - Export leads with a delivery card showing preflight blockers, the saved

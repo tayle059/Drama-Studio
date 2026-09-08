@@ -44,7 +44,9 @@ tools when you need the complete toolbox.
 Review now starts with a **Review by exception** queue. It lists only included
 shots with missing or failed renders, unresolved take decisions, or saved
 medium/high AI review issues. Passing shots stay out of the way, and **Approve
-cut** saves a fingerprint so later cut changes reopen the review gate.
+cut** saves a fingerprint so later cut changes reopen the review gate. Each
+listed issue can be accepted, prepared for regeneration, or opened in the
+advanced shot editor.
 
 Export starts with a delivery card and one **Export episode** action. The
 YouTube preset and subtitle choice remain visible; that action creates the

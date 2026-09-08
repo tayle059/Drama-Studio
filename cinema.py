@@ -78,6 +78,7 @@ QUEUE_COVERAGE = {
 SHOT_FILTERS = ('All shots', 'Needs render', 'Rendered', 'Errors', 'Archived')
 ALL_SCENES = 'All scenes'
 TAKE_RATINGS = ('Unrated', 'Keep', 'Maybe', 'Reject')
+REVIEW_ISSUE_ACTIONS = ('Accept AI issue', 'Prepare regeneration', 'Edit shot')
 VARIANT_COUNTS = (2, 3, 4)
 BATCH_SCOPES = ('All unfinished shots', 'Unrendered shots', 'Errors only', 'Included cut only')
 DIALOGUE_AUDIO_SCOPES = ('All dialogue shots', 'Missing line audio only', 'Included cut dialogue only')
@@ -1380,6 +1381,7 @@ def _cut_signature(episode):
             'transition': shot.get('transition', ''),
             'review_rating': shot.get('review_rating', 'Unrated'),
             'review_notes': shot.get('review_notes', ''),
+            'review_acceptances': list(shot.get('review_acceptances', []) or []),
             'visual_review': {
                 'output_path': visual.get('output_path', ''),
                 'output_fingerprint': visual.get('output_fingerprint', ''),
@@ -1505,7 +1507,26 @@ def _cut_issue_records_for_episode(project, episode):
                 'fix': fix or 'Inspect the take and resolve the concern before approving the cut.',
                 'action': 'Resolve visual issue',
             })
-    return records
+    by_id = {str(shot.get('id', '')): shot for shot in included}
+    visible = []
+    for item in records:
+        shot = by_id.get(str(item.get('shot_id', '')))
+        source = {
+            'shot_id': item.get('shot_id', ''),
+            'output_path': shot.get('output_path', '') if shot else '',
+            'severity': item.get('severity', 'medium'),
+            'issue': item.get('issue', ''),
+            'fix': item.get('fix', ''),
+        }
+        item['issue_id'] = hashlib.sha256(json.dumps(source, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')).hexdigest()[:16]
+        raw_acceptances = shot.get('review_acceptances', []) if shot else []
+        if isinstance(raw_acceptances, str):
+            raw_acceptances = [raw_acceptances]
+        accepted = set(str(value) for value in (raw_acceptances or []))
+        if item.get('action') == 'Resolve visual issue' and item['issue_id'] in accepted:
+            continue
+        visible.append(item)
+    return visible
 
 
 def _cut_issue_records(value):
@@ -1513,6 +1534,56 @@ def _cut_issue_records(value):
         return []
     project, episode = load(value)
     return _cut_issue_records_for_episode(project, episode)
+
+
+def review_issue_choices(value):
+    """Build the small action picker from the current exception queue."""
+    issues = _cut_issue_records(value) if value else []
+    options = [
+        (f'{item.get("shot_id") or "Episode"} · {str(item.get("issue", ""))[:72]}', item.get('issue_id'))
+        for item in issues if item.get('issue_id')
+    ]
+    return gr.Dropdown(choices=options, value=options[0][1] if options else None)
+
+
+def resolve_review_issue(value, issue_id, action):
+    """Accept, prepare, or open one issue without exposing provider details."""
+    if not value or not issue_id:
+        raise ValueError('Choose an open review issue first.')
+    action = str(action or '').strip()
+    if action not in REVIEW_ISSUE_ACTIONS:
+        raise ValueError('Choose a valid review issue action.')
+    issues = _cut_issue_records(value)
+    issue = next((item for item in issues if item.get('issue_id') == issue_id), None)
+    if not issue:
+        raise ValueError('That review issue is already resolved. Refresh the Review queue.')
+    shot_id = str(issue.get('shot_id', '') or '')
+    if not shot_id:
+        raise ValueError('This episode-level issue must be fixed in the advanced shot board.')
+    path, episode = load(value)
+    shot = next((item for item in episode.get('shots', []) if item.get('id') == shot_id), None)
+    if not shot:
+        raise ValueError('That shot no longer exists. Refresh the studio.')
+    if action == 'Accept AI issue':
+        if issue.get('action') != 'Resolve visual issue':
+            raise ValueError('Only saved AI visual issues can be accepted. Resolve the render or take decision first.')
+        accepted = list(shot.get('review_acceptances', []) or [])
+        if issue_id not in accepted:
+            accepted.append(issue_id)
+        shot['review_acceptances'] = accepted
+        message = f'Accepted the AI flag for {shot_id}. The decision is saved with this cut.'
+    elif action == 'Prepare regeneration':
+        shot.update(status='ready', stale_reason='Review issue selected for regeneration.', last_error='', review_rating='Unrated', review_notes='')
+        shot.pop('visual_review', None)
+        message = f'{shot_id} is ready to regenerate. Its previous take remains in history.'
+    else:
+        message = f'{shot_id} selected. Advanced shot tools are open for editing.'
+    core.save_episode(path, episode)
+    if action == 'Edit shot':
+        style, column = advanced_review_tools_visibility(True)
+    else:
+        style, column = gr.skip(), gr.skip()
+    return message, shot_id, style, column
 
 
 def review_issue_queue_html(value):
@@ -7129,7 +7200,7 @@ def duplicate_shot(value, key):
     index = next(i for i,s in enumerate(shots) if s['id'] == key)
     shot = copy.deepcopy(shots[index])
     shot.update(id='shot_'+uuid.uuid4().hex[:8], status='draft', output_path='', preset_path='', takes=[],
-                review_rating='Unrated', review_notes='',
+                review_rating='Unrated', review_notes='', review_acceptances=[],
                 seed=uuid.uuid4().int % 2147483647, created_at=core.now_iso())
     for field in ('rendered_at', 'render_seconds', 'stdout_log', 'stderr_log', 'last_error', 'render_preset'):
         shot.pop(field, None)
@@ -7269,6 +7340,7 @@ def save_shot(value, selected, character, action, dialogue, frame, movement, lig
         shot.pop('voice_job_id', None)
         shot['review_rating'] = 'Unrated'
         shot['review_notes'] = ''
+        shot['review_acceptances'] = []
         # Direction, cast, or dialogue edits change the planning image prompt.
         # Keep the old file for revision history, but require an explicit new
         # storyboard render so the contact sheet never presents stale coverage.
@@ -9146,6 +9218,11 @@ def build_ui():
                     approve_cut_button = gr.Button('Approve cut', variant='primary', scale=1)
                     cut_approval_status = gr.Textbox(label='Next step', value='Resolve the review queue, then approve the cut.', interactive=False, scale=3)
                 with gr.Row():
+                    review_issue_selector = gr.Dropdown(choices=[], label='Open issue', info='Choose one exception, then accept it or prepare the shot for a new take.', scale=3)
+                    review_issue_action = gr.Dropdown(list(REVIEW_ISSUE_ACTIONS), value=REVIEW_ISSUE_ACTIONS[0], label='Issue action', scale=1)
+                    resolve_review_issue_button = gr.Button('Apply issue action', variant='secondary', scale=1)
+                review_issue_action_status = gr.Textbox(label='Issue action status', value='Choose an open issue to accept, regenerate, or edit.', interactive=False)
+                with gr.Row():
                     with gr.Column(scale=2):
                         player = gr.Video(label='Screening room', interactive=False, height=390)
                         media_status = gr.Textbox(label='Media facts', value='Choose a rendered take to inspect its media facts.', interactive=False)
@@ -9570,6 +9647,7 @@ def build_ui():
         ui_refresh_timer.tick(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(cast_style_workspace_html, project, cast_style_workspace, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(review_issue_queue_html, project, review_issue_queue, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(review_issue_choices, project, review_issue_selector, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(cut_approval_status_text, project, cut_approval_status, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(export_delivery_card_html, project, export_delivery_card, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
@@ -9609,6 +9687,7 @@ def build_ui():
         # saved episode directly keeps the whole studio hydrated on first paint.
         app.load(lambda: visual_review_preflight(startup_episode_key(), VISUAL_REVIEW_SCOPES[0], 'http://127.0.0.1:1234', ''), outputs=[visual_review_batch_table, visual_review_batch_status])
         app.load(lambda: review_issue_queue_html(startup_episode_key()), outputs=review_issue_queue)
+        app.load(lambda: review_issue_choices(startup_episode_key()), outputs=review_issue_selector)
         app.load(lambda: cut_approval_status_text(startup_episode_key()), outputs=cut_approval_status)
         app.load(lambda: export_delivery_card_html(startup_episode_key()), outputs=export_delivery_card)
         app.load(lambda: ai_cut_plan_state(startup_episode_key()), outputs=[ai_cut_table, ai_cut_status, ai_cut_summary])
@@ -9653,6 +9732,7 @@ def build_ui():
         project.change(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         project.change(guided_generation_options_state, project, guided_generation_options_outputs, queue=False, show_progress='hidden')
         project.change(review_issue_queue_html, project, review_issue_queue, queue=False, show_progress='hidden')
+        project.change(review_issue_choices, project, review_issue_selector, queue=False, show_progress='hidden')
         project.change(cut_approval_status_text, project, cut_approval_status, queue=False, show_progress='hidden')
         project.change(export_delivery_card_html, project, export_delivery_card, queue=False, show_progress='hidden')
         advanced_tools_toggle.change(advanced_create_focus_style, [advanced_tools_toggle, advanced_create_focus], advanced_tools_style, queue=False, show_progress='hidden')
@@ -9697,7 +9777,7 @@ def build_ui():
         project.change(delivery_package_state, project, [delivery_package_file, delivery_package_status])
         project.change(latest_backup_state, project, [backup_file, backup_status])
         project.change(revision_choices, project, revision_selector)
-        project.select(board, project, board_outputs).then(episode_status, project, status).then(load_workflow, project, [render_resolution, render_profile, render_steps]).then(load_export_settings, project, [export_profile, export_subtitles]).then(saved_preset_choices, project, saved_preset).then(lambda: (None, None), outputs=[final, download]).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(build_cut_timeline, project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs).then(scene_filter_options, [project, scene_filter], scene_filter).then(scene_filter_options, [project, batch_scene], batch_scene).then(scene_filter_options, [project, production_scene], production_scene).then(refresh_shot_browser, [project, shot_search, shot_filter, selected, scene_filter], shot_browser_outputs).then(dialogue_audio_state, [project, selected], dialogue_audio_outputs).then(load_shot_sound_effect, [project, selected], sound_effect_outputs).then(transcript_state, [project, selected], transcript_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(review_issue_queue_html, project, review_issue_queue).then(export_delivery_card_html, project, export_delivery_card).then(batch_history, project, [batch_history_table, batch_history_status]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output]).then(dashboard, project, dashboard_outputs).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
+        project.select(board, project, board_outputs).then(episode_status, project, status).then(load_workflow, project, [render_resolution, render_profile, render_steps]).then(load_export_settings, project, [export_profile, export_subtitles]).then(saved_preset_choices, project, saved_preset).then(lambda: (None, None), outputs=[final, download]).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(build_cut_timeline, project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs).then(scene_filter_options, [project, scene_filter], scene_filter).then(scene_filter_options, [project, batch_scene], batch_scene).then(scene_filter_options, [project, production_scene], production_scene).then(refresh_shot_browser, [project, shot_search, shot_filter, selected, scene_filter], shot_browser_outputs).then(dialogue_audio_state, [project, selected], dialogue_audio_outputs).then(load_shot_sound_effect, [project, selected], sound_effect_outputs).then(transcript_state, [project, selected], transcript_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status).then(export_delivery_card_html, project, export_delivery_card).then(batch_history, project, [batch_history_table, batch_history_status]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output]).then(dashboard, project, dashboard_outputs).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
         project.select(edit_list_state, project, [edit_list_file, edit_list_status])
         project.select(latest_backup_state, project, [backup_file, backup_status])
         project.select(cast_ai_state, project, [cast_ai_table, cast_ai_status])
@@ -9710,7 +9790,7 @@ def build_ui():
         project.change(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas)
         project.change(shot_strip_html, [project, selected], shot_strip)
         project.change(provider_benchmark_snapshot, project, provider_benchmark_outputs)
-        refresh.click(board, [project, selected], board_outputs).then(shot_strip_html, [project, selected], shot_strip).then(saved_preset_choices, project, saved_preset).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(build_cut_timeline, project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs).then(scene_filter_options, [project, batch_scene], batch_scene).then(scene_filter_options, [project, production_scene], production_scene).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(review_issue_queue_html, project, review_issue_queue).then(export_delivery_card_html, project, export_delivery_card).then(batch_history, project, [batch_history_table, batch_history_status]).then(dashboard, project, dashboard_outputs).then(lambda: gr.Dropdown(choices=choices(), value=None), outputs=template_episode).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
+        refresh.click(board, [project, selected], board_outputs).then(shot_strip_html, [project, selected], shot_strip).then(saved_preset_choices, project, saved_preset).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(build_cut_timeline, project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs).then(scene_filter_options, [project, batch_scene], batch_scene).then(scene_filter_options, [project, production_scene], production_scene).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status).then(export_delivery_card_html, project, export_delivery_card).then(batch_history, project, [batch_history_table, batch_history_status]).then(dashboard, project, dashboard_outputs).then(lambda: gr.Dropdown(choices=choices(), value=None), outputs=template_episode).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
         refresh.click(cast_ai_state, project, [cast_ai_table, cast_ai_status])
         refresh.click(ai_cut_plan_state, project, [ai_cut_table, ai_cut_status, ai_cut_summary])
         refresh.click(dialogue_audio_preflight, [project, dialogue_audio_scope], [dialogue_audio_preflight_table, dialogue_audio_batch_status])
@@ -9821,9 +9901,16 @@ def build_ui():
             guard(approve_cut),
             project,
             [review_issue_queue, cut_approval_status],
-        ).then(home_view, project, home_outputs).then(workflow_map, project, workflow_outputs).then(
+        ).then(review_issue_choices, project, review_issue_selector).then(home_view, project, home_outputs).then(workflow_map, project, workflow_outputs).then(
             workflow_canvas_html, project, workflow_canvas
         )
+        resolve_review_issue_button.click(
+            guard(resolve_review_issue),
+            [project, review_issue_selector, review_issue_action],
+            [review_issue_action_status, selected, review_tools_style, review_tools_column],
+        ).then(review_issue_queue_html, project, review_issue_queue).then(
+            review_issue_choices, project, review_issue_selector
+        ).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
         ai_queue_button.click(guard(draft_queue_with_ai), [project, lmstudio_endpoint, lmstudio_model], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         draft_queue_button.click(guard(draft_story_queue), [project, queue_coverage], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         save_beats_button.click(guard(save_story_plan), [project, beat_table], [status, story_plan_preview, beat_table, queue_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
@@ -9938,8 +10025,8 @@ def build_ui():
         # initial board can populate the cast dropdown without a startup race.
         character.change(reference_options, [project, character, selected], reference_choice).then(speaker_options, [project, character, selected], speaker)
         takes.change(guard(show_take), [project, selected, takes], player).then(take_review_state, [project, selected, takes], [take_rating, take_review_notes]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output]).then(media_summary, [project, selected, takes], media_status)
-        save_take_review_button.click(guard(save_take_review), [project, selected, takes, take_rating, take_review_notes], status).then(guard(take_choices), [project, selected], takes).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output]).then(review_issue_queue_html, project, review_issue_queue).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
-        visual_review_button.click(ai_visual_review_live, [project, selected, takes, lmstudio_endpoint, lmstudio_model, visual_review_focus], [visual_review_status, visual_review_output], concurrency_limit=1).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(review_issue_queue_html, project, review_issue_queue).then(cut_approval_status_text, project, cut_approval_status)
+        save_take_review_button.click(guard(save_take_review), [project, selected, takes, take_rating, take_review_notes], status).then(guard(take_choices), [project, selected], takes).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output]).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
+        visual_review_button.click(ai_visual_review_live, [project, selected, takes, lmstudio_endpoint, lmstudio_model, visual_review_focus], [visual_review_status, visual_review_output], concurrency_limit=1).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status)
         visual_review_batch_preflight_button.click(visual_review_preflight, [project, visual_review_scope, lmstudio_endpoint, lmstudio_model], [visual_review_batch_table, visual_review_batch_status])
         visual_review_scope.change(visual_review_preflight, [project, visual_review_scope, lmstudio_endpoint, lmstudio_model], [visual_review_batch_table, visual_review_batch_status])
         visual_review_batch_button.click(
@@ -9947,7 +10034,7 @@ def build_ui():
             [project, visual_review_scope, lmstudio_endpoint, lmstudio_model, visual_review_focus],
             [visual_review_batch_table, visual_review_batch_status],
             concurrency_limit=1,
-        ).then(batch_history, project, [batch_history_table, batch_history_status]).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(review_issue_queue_html, project, review_issue_queue).then(cut_approval_status_text, project, cut_approval_status)
+        ).then(batch_history, project, [batch_history_table, batch_history_status]).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status)
         visual_review_batch_pause_button.click(request_batch_pause, outputs=visual_review_batch_status)
         visual_review_batch_resume_button.click(request_batch_resume, outputs=visual_review_batch_status)
         visual_review_batch_cancel_button.click(request_batch_cancel, outputs=visual_review_batch_status)
@@ -9961,7 +10048,7 @@ def build_ui():
         earlier.click(guard(lambda value,key:move_shot(value,key,-1)), [project, selected], status).then(guard(board), [project, selected], board_outputs)
         later.click(guard(lambda value,key:move_shot(value,key,1)), [project, selected], status).then(guard(board), [project, selected], board_outputs)
         use.click(guard(use_take), [project, selected, takes], status).then(guard(board), [project, selected], board_outputs).then(guard(select_shot), [project, selected], editor_outputs).then(dialogue_audio_state, [project, selected], dialogue_audio_outputs).then(load_shot_sound_effect, [project, selected], sound_effect_outputs).then(guard(reference_options), [project, character, selected], reference_choice).then(guard(take_choices), [project, selected], takes).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(take_review_state, [project, selected, takes], [take_rating, take_review_notes]).then(media_summary, [project, selected, takes], media_status)
-        render.click(generate_live, [project, selected], [player, status], concurrency_limit=1).then(guard(board), [project, selected], board_outputs).then(shot_strip_html, [project, selected], shot_strip).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(review_issue_queue_html, project, review_issue_queue).then(cut_approval_status_text, project, cut_approval_status).then(export_delivery_card_html, project, export_delivery_card).then(guard(take_choices), [project, selected], takes).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(take_review_state, [project, selected, takes], [take_rating, take_review_notes]).then(shot_preflight, [project, selected], [preflight_table, preflight_status]).then(media_summary, [project, selected, takes], media_status).then(guard(build_storyboard), project, [storyboard, storyboard_status]).then(guard(build_cut_timeline), project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs)
+        render.click(generate_live, [project, selected], [player, status], concurrency_limit=1).then(guard(board), [project, selected], board_outputs).then(shot_strip_html, [project, selected], shot_strip).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status).then(export_delivery_card_html, project, export_delivery_card).then(guard(take_choices), [project, selected], takes).then(guard(build_take_board), [project, selected], [take_board, take_board_status]).then(take_review_state, [project, selected, takes], [take_rating, take_review_notes]).then(shot_preflight, [project, selected], [preflight_table, preflight_status]).then(media_summary, [project, selected, takes], media_status).then(guard(build_storyboard), project, [storyboard, storyboard_status]).then(guard(build_cut_timeline), project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs)
         generate_variants_button.click(
             generate_variants_live,
             [project, selected, variant_count],
@@ -9989,7 +10076,7 @@ def build_ui():
             queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]
         ).then(export_preflight, project, [export_preflight_table, export_preflight_status]
         ).then(dashboard, project, dashboard_outputs)
-        assemble.click(guard(export), [project, export_profile, export_subtitles], [final, download, status]).then(delivery_manifest_state, project, [manifest_file, manifest_status]).then(edit_list_state, project, [edit_list_file, edit_list_status]).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]).then(latest_backup_state, project, [backup_file, backup_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(export_delivery_card_html, project, export_delivery_card).then(review_issue_queue_html, project, review_issue_queue).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
+        assemble.click(guard(export), [project, export_profile, export_subtitles], [final, download, status]).then(delivery_manifest_state, project, [manifest_file, manifest_status]).then(edit_list_state, project, [edit_list_file, edit_list_status]).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]).then(latest_backup_state, project, [backup_file, backup_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(export_delivery_card_html, project, export_delivery_card).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
         delivery_package_button.click(guard(export_delivery_package), project, [delivery_package_file, delivery_package_status])
         production_stop_button.click(request_batch_cancel, outputs=production_status)
         production_pause_button.click(request_batch_pause, outputs=production_status)

@@ -296,6 +296,10 @@ def migrate_episode(episode: dict[str, Any]) -> dict[str, Any]:
         shot.setdefault('takes', [])
         shot.setdefault('review_rating', 'Unrated')
         shot.setdefault('review_notes', '')
+        accepted_issues = shot.get('review_acceptances', [])
+        if isinstance(accepted_issues, str):
+            accepted_issues = [accepted_issues] if accepted_issues.strip() else []
+        shot['review_acceptances'] = [str(item).strip() for item in (accepted_issues or []) if str(item).strip()]
     if version < CURRENT_SCHEMA_VERSION:
         history = episode.setdefault('migration_history', [])
         if not isinstance(history, list):
@@ -894,6 +898,7 @@ def draft_shots_from_plan(project_value: str | Path, coverage: str = "scaffold")
                 "preset_path": "",
                 "output_path": "",
                 "last_error": "",
+                "review_acceptances": [],
                 "planned_minutes": float(beat.get("planned_minutes", 0.0)),
                 "coverage_source": "scaffold",
                 "created_at": now_iso(),

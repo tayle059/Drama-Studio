@@ -2768,6 +2768,41 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('Face changed', queue)
         self.assertNotIn('keep', queue)
 
+    def test_review_issue_actions_can_accept_or_prepare_a_shot(self):
+        app.core.add_shot(self.project, 'flagged', 'Kitchen', 'reaction', 'She looks up.')
+        path, episode = app.load('test')
+        output = path / 'rendered' / 'flagged.mp4'
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b'video')
+        episode['shots'][0].update(status='rendered', output_path='rendered/flagged.mp4', review_rating='Keep')
+        episode['shots'][0]['visual_review'] = {
+            'output_path': 'rendered/flagged.mp4',
+            'review': {'score': 'usable', 'issues': [{'severity': 'medium', 'issue': 'Continuity mismatch', 'fix': 'Check the previous shot.'}]},
+        }
+        app.core.save_episode(path, episode)
+        issue = app._cut_issue_records('test')[0]
+        message, selected, _, column = app.resolve_review_issue('test', issue['issue_id'], 'Accept AI issue')
+        self.assertEqual(selected, 'flagged')
+        self.assertIn('Accepted the AI flag', message)
+        self.assertEqual(app._cut_issue_records('test'), [])
+
+        app.core.save_episode(path, app.load('test')[1])
+        # A second visual flag can be sent to the regeneration path without
+        # deleting the prior media; the renderer will preserve it in take history.
+        path, episode = app.load('test')
+        episode['shots'][0]['visual_review'] = {
+            'output_path': 'rendered/flagged.mp4',
+            'review': {'score': 'usable', 'issues': [{'severity': 'medium', 'issue': 'New continuity mismatch', 'fix': 'Regenerate.'}]},
+        }
+        app.core.save_episode(path, episode)
+        issue = app._cut_issue_records('test')[0]
+        message, selected, _, _ = app.resolve_review_issue('test', issue['issue_id'], 'Prepare regeneration')
+        self.assertEqual(selected, 'flagged')
+        self.assertIn('ready to regenerate', message)
+        shot = app.load('test')[1]['shots'][0]
+        self.assertEqual(shot['status'], 'ready')
+        self.assertEqual(shot['output_path'], 'rendered/flagged.mp4')
+
     def test_cut_approval_persists_and_reopens_when_cut_changes(self):
         app.core.add_shot(self.project, 'keep', 'Kitchen', 'reaction', 'She waits.')
         path, episode = app.load('test')
