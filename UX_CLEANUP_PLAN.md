@@ -70,6 +70,11 @@ queue controls, and individual passes are hidden until **Show advanced tools**
 is selected. This keeps the old production surface available while making the
 first screen readable.
 
+The shared shell stylesheet has now moved to `ui/app.py`, while the adapter
+continues to provide the existing Gradio event wiring. This keeps the first
+visual refactor behavior-preserving and gives the remaining workspace modules
+a small, stable shell dependency as they are extracted.
+
 Thirty seconds before opening Drama Studio, the intended user has an episode
 idea, a rough script, or an existing series they want to continue. In their own
 words, the job is: **“Help me turn this story into an episode, show me the few

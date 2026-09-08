@@ -1,4 +1,4 @@
-# Drama Studio 0.99.50
+# Drama Studio 0.99.51
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.50 continues the guided-workflow redesign. Home now shows one
+Version 0.99.51 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -27,6 +27,11 @@ for editing.
 The shared job-action rules live in [ui/job_controls.py](ui/job_controls.py),
 so the packaged desktop shell can reuse the same recovery behavior without
 constructing the full Gradio interface.
+
+The shared shell stylesheet now lives in [ui/app.py](ui/app.py). Keeping the
+visual shell assets separate from the adapter is the first step toward moving
+the guided workspaces into small, testable UI modules without changing the
+existing production behavior.
 
 Create now begins with one episode description and **Build episode plan**. The
 guided action drafts beats, expands a screenplay, extracts cast suggestions,
