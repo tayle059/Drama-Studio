@@ -37,7 +37,7 @@ from tts_runtime import QwenTTSRuntime
 from whisper_runtime import WhisperRuntime
 from model_setup import inspect_paths, model_reference
 from PIL import Image, ImageDraw, ImageOps
-from presenters.home import render_home
+from presenters.home import render_episode_cards, render_home
 from repositories.episodes import EpisodeRepository
 from render_telemetry import _system_memory
 from ui.visibility import (
@@ -2007,21 +2007,7 @@ def episode_library_cards_html(value=None):
     """Render recent work as calm read-only cards instead of a dense table."""
     active = str(value or startup_episode_key() or '')
     rows, _ = episode_library(active)
-    if not rows:
-        return '<div class="episode-card-empty">No episodes yet. Open “Start a new episode” above.</div>'
-    cards = []
-    for row in rows[-6:]:
-        code, title, status, rendered, included, runtime, _, updated = (list(row) + [''] * 8)[:8]
-        selected = str(status) == 'Active'
-        cards.append(
-            f'<article class="episode-card {"is-active" if selected else ""}">'
-            f'<div><span>{html.escape(str(code))}</span><strong>{html.escape(str(title))}</strong></div>'
-            f'<b>{"Current" if selected else html.escape(str(status))}</b>'
-            f'<small>{html.escape(str(rendered))} rendered · {html.escape(str(included))} in cut · {html.escape(str(runtime))}</small>'
-            f'<time>{html.escape(str(updated))}</time>'
-            '</article>'
-        )
-    return '<div class="episode-card-grid">' + ''.join(cards) + '</div>'
+    return render_episode_cards(rows, active_code=active)
 
 
 def runtime_diagnostics():

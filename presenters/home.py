@@ -34,3 +34,25 @@ def render_home(state: dict[str, Any]) -> tuple[str, str, str]:
     stage_rail = '<div class="home-stage-rail">' + "".join(stage_cards) + "</div>"
     return summary, str(state.get("action", "Start a new episode")), stage_rail
 
+
+def render_episode_cards(rows: list[list[Any]], active_code: str = "") -> str:
+    """Render the compact episode slate used by Home.
+
+    The presenter receives repository rows rather than loading episodes itself,
+    keeping the card layout reusable by a desktop shell and easy to test.
+    """
+    if not rows:
+        return '<div class="episode-card-empty">No episodes yet. Open “Start a new episode” above.</div>'
+    cards = []
+    for row in rows[-6:]:
+        code, title, status, rendered, included, runtime, _, updated = (list(row) + [''] * 8)[:8]
+        selected = str(code) == str(active_code) or str(status) == 'Active'
+        cards.append(
+            f'<article class="episode-card {"is-active" if selected else ""}">'
+            f'<div><span>{html.escape(str(code))}</span><strong>{html.escape(str(title))}</strong></div>'
+            f'<b>{"Current" if selected else html.escape(str(status))}</b>'
+            f'<small>{html.escape(str(rendered))} rendered · {html.escape(str(included))} in cut · {html.escape(str(runtime))}</small>'
+            f'<time>{html.escape(str(updated))}</time>'
+            '</article>'
+        )
+    return '<div class="episode-card-grid">' + ''.join(cards) + '</div>'
