@@ -1,0 +1,31 @@
+﻿{
+    "kind":  "assembly_smoke_test",
+    "title":  "The Voicemail",
+    "generated_at":  "2026-09-08T07:02:10.4117474Z",
+    "duration_seconds":  60.506,
+    "width":  768,
+    "height":  448,
+    "fps":  24,
+    "has_audio":  true,
+    "source_videos":  [
+                          "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\season-01-episode-01-pilot\\rendered\\2026-09-05-23h04m18s_seed42101_A grounded live-action television drama. Begin fro.mp4",
+                          "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\season-01-episode-01-pilot\\rendered\\2026-09-05-23h07m24s_seed42102_A grounded live-action television drama. Begin fro.mp4",
+                          "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\season-01-episode-01-pilot\\rendered\\2026-09-05-23h10m37s_seed42103_A grounded live-action television drama. Begin fro.mp4"
+                      ],
+    "dialogue_segments":  [
+                              {
+                                  "segment":  3,
+                                  "source":  "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\audio\\dialogue\\b03-establishing-job-20260908-025313-b142bcb7.wav"
+                              },
+                              {
+                                  "segment":  8,
+                                  "source":  "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\audio\\dialogue\\b08-establishing-job-20260908-025352-c4d2c7f4.wav"
+                              },
+                              {
+                                  "segment":  12,
+                                  "source":  "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\audio\\dialogue\\b12-establishing-job-20260908-025414-7e60ba01.wav"
+                              }
+                          ],
+    "final_video":  "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\outputs\\the-voicemail-one-minute-animatic\\the-voicemail-one-minute-animatic.mp4",
+    "note":  "Assembly-only smoke test from verified local pilot takes. It does not claim new LTX generation."
+}
