@@ -104,6 +104,7 @@ TAKE_RATINGS = ('Unrated', 'Keep', 'Maybe', 'Reject')
 REVIEW_ISSUE_ACTIONS = ('Accept AI issue', 'Prepare regeneration', 'Edit shot')
 VARIANT_COUNTS = (2, 3, 4)
 SAMPLE_EPISODE_KEY = 'the-voicemail-4a4a64'
+SAMPLE_VIDEO_RELATIVE = Path('outputs') / 'the-voicemail-one-minute-animatic' / 'the-voicemail-one-minute-animatic.mp4'
 BATCH_SCOPES = ('All unfinished shots', 'Unrendered shots', 'Errors only', 'Included cut only')
 DIALOGUE_AUDIO_SCOPES = ('All dialogue shots', 'Missing line audio only', 'Included cut dialogue only')
 STORYBOARD_SCOPES = ('Missing storyboard stills', 'All active shots', 'Included cut only')
@@ -623,15 +624,28 @@ def sample_episode_key():
     return None
 
 
+def sample_video_path():
+    """Return the bundled one-minute cut when it is available on this install."""
+    path = ROOT / SAMPLE_VIDEO_RELATIVE
+    return path if path.is_file() else None
+
+
 def open_sample_episode():
-    """Point the studio at the bundled one-minute sample and its review cut."""
+    """Open the bundled one-minute cut in Home without entering the full queue."""
     key = sample_episode_key()
-    if not key:
-        return gr.Dropdown(choices=choices(), value=None), 'The one-minute sample is not installed.', gr.Tabs(selected='home')
+    video = sample_video_path()
+    if not key or video is None:
+        return (
+            gr.Dropdown(choices=choices(), value=key),
+            gr.Markdown(value='The one-minute sample is not installed.', visible=True),
+            gr.Tabs(selected='home'),
+            gr.Video(value=None, visible=False),
+        )
     return (
         gr.Dropdown(choices=choices(), value=key),
-        'Opened “The Voicemail” · review the ready-made one-minute cut or continue from its saved shots.',
-        gr.Tabs(selected='review'),
+        gr.Markdown(value='Opened **The Voicemail** · this ready-made one-minute cut is for a quick local test. The full episode queue remains available in Review.', visible=True),
+        gr.Tabs(selected='home'),
+        gr.Video(value=str(video), visible=True),
     )
 
 
@@ -8931,8 +8945,9 @@ def build_ui():
                 home_continue_button = gr.Button(startup_home_action, variant='primary')
                 home_stage_rail = gr.HTML(value=startup_home_stages)
                 with gr.Row():
-                    sample_episode_button = gr.Button('Open one-minute sample', variant='secondary', visible=bool(sample_episode_key()))
-                    sample_episode_status = gr.Textbox(value='', interactive=False, visible=False, scale=3)
+                    sample_episode_button = gr.Button('Open one-minute sample', variant='secondary', visible=bool(sample_episode_key() and sample_video_path()))
+                    sample_episode_status = gr.Markdown(value='', visible=False, elem_classes=['sample-status'])
+                sample_preview_video = gr.Video(label='One-minute sample preview', value=None, visible=False, interactive=False)
                 gr.Markdown('### Your episodes')
                 home_library_cards = gr.HTML(value=startup_library_cards)
                 library_status = gr.Textbox(label='Series slate', value=startup_library_status, interactive=False, visible=False)
@@ -9545,7 +9560,7 @@ def build_ui():
         )
         sample_episode_button.click(
             open_sample_episode,
-            outputs=[project, sample_episode_status, main_tabs],
+            outputs=[project, sample_episode_status, main_tabs, sample_preview_video],
             queue=False,
             show_progress='hidden',
         ).then(home_view, project, home_outputs, queue=False, show_progress='hidden').then(
@@ -10030,4 +10045,4 @@ def build_ui():
 
 if __name__ == '__main__':
     build_ui().queue(default_concurrency_limit=1).launch(server_name='127.0.0.1', server_port=int(os.environ.get('DRAMA_STUDIO_PORT', '7862')),
-        inbrowser=False, allowed_paths=[str(core.EPISODES_ROOT)], show_error=True)
+        inbrowser=False, allowed_paths=[str(core.EPISODES_ROOT), str(ROOT / 'outputs')], show_error=True)

@@ -1,4 +1,4 @@
-# Drama Studio 0.99.29
+# Drama Studio 0.99.30
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.29 continues the guided-workflow redesign. Home now shows one
+Version 0.99.30 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -354,7 +354,8 @@ Home also includes a **Series library** with season/episode codes, render
 and cut readiness, planned minutes, template source, and the last update time so a
 multi-episode production can be reviewed from one slate.
 When the bundled **The Voicemail** project is present, **Open one-minute sample**
-jumps directly to its ready-made review cut and saved validation shots.
+opens its ready-made video preview on Home. The full episode queue remains available
+in Review for production work.
 Use **Create next episode from selected** to increment the episode number and carry
 the current series library forward without re-entering the template settings.
 Settings & diagnostics also includes **Local renderer readiness**. Use **Run system check**
