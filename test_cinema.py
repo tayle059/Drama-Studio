@@ -2771,6 +2771,40 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertTrue(status.visible)
         self.assertEqual(status.value, 'Ready to generate.')
 
+    def test_story_approval_action_only_appears_for_a_ready_package(self):
+        button = app.story_package_approval_state('test')
+        self.assertFalse(button.visible)
+        self.assertFalse(button.interactive)
+
+        app.core.save_screenplay('test', 'INT. KITCHEN - NIGHT\n\nMARA\nI kept the letter.')
+        app.core.add_shot(self.project, 'first', 'Kitchen', 'dialogue', 'Mara waits.', dialogue='I kept it.')
+        button = app.story_package_approval_state('test')
+        self.assertTrue(button.visible)
+        self.assertTrue(button.interactive)
+
+        app.approve_story_package('test')
+        button = app.story_package_approval_state('test')
+        self.assertFalse(button.visible)
+        self.assertFalse(button.interactive)
+
+    def test_cast_style_approval_action_only_appears_when_cast_is_ready(self):
+        button = app.cast_style_approval_state('test')
+        self.assertFalse(button.visible)
+        self.assertFalse(button.interactive)
+
+        reference = self.root / 'mara.png'
+        Image.new('RGB', (96, 96), '#d97706').save(reference)
+        app.save_cast('test', 'Mara', 'Green sweater', 'Quiet voice', str(reference), voice_id='voice-mara')
+        app.save_visual_bible('test', 'Grounded drama', 'Warm amber', 'Patient medium shots', 'Keep the green sweater.')
+        button = app.cast_style_approval_state('test')
+        self.assertTrue(button.visible)
+        self.assertTrue(button.interactive)
+
+        app.approve_cast_style('test')
+        button = app.cast_style_approval_state('test')
+        self.assertFalse(button.visible)
+        self.assertFalse(button.interactive)
+
     def test_guided_generation_options_follow_the_approval_gate(self):
         with patch.object(app, '_guided_generation_readiness', return_value=(False, 'Approve the story first.', False)):
             storyboard, review = app.guided_generation_options_state('test')

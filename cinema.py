@@ -821,6 +821,31 @@ def story_package_card_html(value):
     return render_story_package_card(episode, approval=approval, approved=approved)
 
 
+def story_package_approval_state(value):
+    """Reveal the story approval action only after a package can be reviewed."""
+    value = value or startup_episode_key()
+    if not value:
+        return gr.Button(value='Approve story package', variant='primary', visible=False, interactive=False)
+    try:
+        _, episode = load(value)
+    except (OSError, ValueError, KeyError, TypeError):
+        return gr.Button(value='Approve story package', variant='primary', visible=False, interactive=False)
+    script = episode.get('script', {}) if isinstance(episode.get('script', {}), dict) else {}
+    scenes = script.get('scenes', []) if isinstance(script.get('scenes', []), list) else []
+    shots = [
+        item for item in (episode.get('shots', []) or [])
+        if isinstance(item, dict) and not item.get('archived', False)
+    ]
+    _, approved = _story_approval(episode)
+    actionable = bool(scenes and shots and not approved)
+    return gr.Button(
+        value='Approve story package',
+        variant='primary',
+        visible=actionable,
+        interactive=actionable,
+    )
+
+
 def story_package_preview_html(value):
     """Render a concise, non-technical story-package review surface."""
     value = value or startup_episode_key()
@@ -961,6 +986,26 @@ def cast_style_card_html(value):
     state = _cast_style_state(episode)
     approval, approved = _cast_style_approval(episode)
     return render_cast_style_card(state, approval=approval, approved=approved)
+
+
+def cast_style_approval_state(value):
+    """Reveal cast/style approval only when identity and look checks are ready."""
+    value = value or startup_episode_key()
+    if not value:
+        return gr.Button(value='Approve cast & style', variant='primary', visible=False, interactive=False)
+    try:
+        _, episode = load(value)
+    except (OSError, ValueError, KeyError, TypeError):
+        return gr.Button(value='Approve cast & style', variant='primary', visible=False, interactive=False)
+    state = _cast_style_state(episode)
+    _, approved = _cast_style_approval(episode)
+    actionable = bool(state.get('ready') and not approved)
+    return gr.Button(
+        value='Approve cast & style',
+        variant='primary',
+        visible=actionable,
+        interactive=actionable,
+    )
 
 
 def _cast_style_workspace_model(project, episode):
@@ -8738,7 +8783,7 @@ def build_ui():
                 blueprint_button = gr.Button('Build episode plan', variant='primary')
                 story_package_card = gr.HTML(value=startup_story_package)
                 with gr.Row():
-                    approve_story_button = gr.Button('Approve story package', variant='primary', scale=1)
+                    approve_story_button = gr.Button('Approve story package', variant='primary', scale=1, visible=False, interactive=False)
                     story_approval_status = gr.Textbox(label='Next step', value='Build or review the story package, then approve it.', interactive=False, scale=3)
                 story_package_preview = gr.HTML(value=startup_story_package_preview)
                 generate_episode_button = gr.Button('Generate episode', variant='primary', visible=False)
@@ -9051,7 +9096,7 @@ def build_ui():
                 cast_style_card = gr.HTML(value=startup_cast_style)
                 cast_style_workspace = gr.HTML(value=cast_style_workspace_html(startup_value))
                 with gr.Row():
-                    approve_cast_style_button = gr.Button('Approve cast & style', variant='primary', scale=1)
+                    approve_cast_style_button = gr.Button('Approve cast & style', variant='primary', scale=1, visible=False, interactive=False)
                     cast_style_approval_status = gr.Textbox(label='Next step', value='Complete the cast and style setup, then approve it.', interactive=False, scale=3)
                 cast_selected = gr.Dropdown(choices=[], label='Character to edit', info='Clear the selection to add someone new.')
                 with gr.Row():
@@ -9336,8 +9381,10 @@ def build_ui():
         ui_refresh_timer.tick(shared_job_controls_state, project, job_controls_outputs, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(story_package_approval_state, project, approve_story_button, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(cast_style_approval_state, project, approve_cast_style_button, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(cast_style_workspace_html, project, cast_style_workspace, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(review_issue_queue_html, project, review_issue_queue, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(review_issue_choices, project, review_issue_selector, queue=False, show_progress='hidden')
@@ -9406,6 +9453,8 @@ def build_ui():
         app.load(lambda: load_visual_bible(startup_episode_key()), outputs=[bible_tone, bible_palette, bible_camera, bible_continuity])
         app.load(lambda: continuity_asset_rows(startup_episode_key()), outputs=[continuity_table, continuity_status])
         app.load(lambda: cast_style_workspace_html(startup_episode_key()), outputs=cast_style_workspace)
+        app.load(lambda: story_package_approval_state(startup_episode_key()), outputs=approve_story_button)
+        app.load(lambda: cast_style_approval_state(startup_episode_key()), outputs=approve_cast_style_button)
         app.load(lambda: continuity_asset_choices(startup_episode_key(), 'Location'), outputs=location_asset)
         app.load(lambda: continuity_asset_choices(startup_episode_key(), 'Prop'), outputs=prop_assets)
         app.load(lambda: continuity_asset_state(startup_episode_key(), startup_shot_key()), outputs=[location_asset, prop_assets, continuity_apply_status])
@@ -9421,8 +9470,10 @@ def build_ui():
         project.change(shared_job_controls_state, project, job_controls_outputs, queue=False, show_progress='hidden')
         project.change(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
         project.change(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
+        project.change(story_package_approval_state, project, approve_story_button, queue=False, show_progress='hidden')
         project.change(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
         project.change(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
+        project.change(cast_style_approval_state, project, approve_cast_style_button, queue=False, show_progress='hidden')
         project.change(cast_style_workspace_html, project, cast_style_workspace, queue=False, show_progress='hidden')
         project.change(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         project.change(guided_generation_options_state, project, guided_generation_options_outputs, queue=False, show_progress='hidden')
@@ -9559,7 +9610,7 @@ def build_ui():
             queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]
         ).then(cast_ai_state, project, [cast_ai_table, cast_ai_status]).then(
             load_visual_bible, project, [bible_tone, bible_palette, bible_camera, bible_continuity]
-        ).then(story_package_card_html, project, story_package_card).then(story_package_preview_html, project, story_package_preview).then(home_view, project, home_outputs).then(
+        ).then(story_package_card_html, project, story_package_card).then(story_package_approval_state, project, approve_story_button).then(story_package_preview_html, project, story_package_preview).then(home_view, project, home_outputs).then(
             dashboard, project, dashboard_outputs
         ).then(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas).then(
             guided_generation_state, project, guided_generation_outputs
@@ -9582,14 +9633,14 @@ def build_ui():
             guard(approve_story_package),
             project,
             [story_package_card, story_approval_status],
-        ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
+        ).then(story_package_approval_state, project, approve_story_button).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
             guided_generation_state, project, guided_generation_outputs
         ).then(guided_generation_options_state, project, guided_generation_options_outputs)
         approve_cast_style_button.click(
             guard(approve_cast_style),
             project,
             [cast_style_card, cast_style_approval_status],
-        ).then(cast_style_workspace_html, project, cast_style_workspace).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
+        ).then(cast_style_approval_state, project, approve_cast_style_button).then(cast_style_workspace_html, project, cast_style_workspace).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
             guided_generation_state, project, guided_generation_outputs
         ).then(guided_generation_options_state, project, guided_generation_options_outputs)
         approve_cut_button.click(

@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.44 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.45 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -374,6 +374,8 @@ The first Phase 2 slice is implemented:
   fingerprint, so creative edits invalidate stale approval automatically.
 - Provider fields and individual writer/batch action rows are hidden from the
   default story path.
+- Story and cast/style approval buttons appear only after their readiness checks
+  pass, then hide again after approval until an edit reopens the gate.
 
 The second approval slice is now in the working tree:
 
