@@ -974,6 +974,33 @@ def advanced_create_tools_style(show=False):
     return '<style>.advanced-create-panel{display:none!important}</style>'
 
 
+ADVANCED_CREATE_FOCUSES = (
+    'None',
+    'Story & screenplay',
+    'Coverage & direction',
+    'World continuity',
+    'Production & delivery',
+)
+_ADVANCED_CREATE_FOCUS_CLASSES = {
+    'Story & screenplay': 'advanced-create-story',
+    'Coverage & direction': 'advanced-create-coverage',
+    'World continuity': 'advanced-create-world',
+    'Production & delivery': 'advanced-create-production',
+}
+
+
+def advanced_create_focus_style(show_all=False, focus='None'):
+    """Show only one stage-specific Create inspector unless all are requested."""
+    if bool(show_all):
+        return ''
+    selected = _ADVANCED_CREATE_FOCUS_CLASSES.get(str(focus or '').strip())
+    all_classes = tuple(_ADVANCED_CREATE_FOCUS_CLASSES.values())
+    ungrouped = '.advanced-create-panel' + ''.join(f':not(.{name})' for name in all_classes)
+    selectors = [ungrouped]
+    selectors.extend(f'.{name}' for name in all_classes if name != selected)
+    return '<style>' + ','.join(selectors) + '{display:none!important}</style>'
+
+
 def advanced_character_tools_style(show=False):
     """Hide optional character-generation labs until they are requested."""
     if show:
@@ -8670,21 +8697,22 @@ def build_ui():
                         info='Optional local visual checks after rendering.',
                         visible=False,
                     )
-                advanced_tools_toggle = gr.Checkbox(label='Show advanced tools', value=False, info='Open the manual screenplay editor, tables, individual AI passes, queue controls, and render settings when you need them.')
-                advanced_tools_style = gr.HTML(value=advanced_create_tools_style(False))
-                gr.Markdown('### Screenplay workspace\nPaste or write a screenplay below. Save it to parse scene headings and dialogue into reviewable scene cards, then create draft coverage from those cards. Video generation starts only when you run the supervised production action or generate a selected shot in Review.', elem_classes=['advanced-create-panel'])
-                screenplay_text = gr.Textbox(label='Episode screenplay', placeholder='INT. APARTMENT KITCHEN - NIGHT\n\nMARA\nI never sent that letter.\n\nELI watches the envelope.', lines=14, elem_classes=['advanced-create-panel'])
-                with gr.Row(elem_classes=['advanced-create-panel']):
+                advanced_tools_toggle = gr.Checkbox(label='Show all advanced tools', value=False, info='Open every technical Create inspector at once. For a smaller view, choose one Advanced focus below.')
+                advanced_create_focus = gr.Dropdown(list(ADVANCED_CREATE_FOCUSES), value='None', label='Advanced focus', info='Open one stage-specific inspector without exposing the rest of Create.')
+                advanced_tools_style = gr.HTML(value=advanced_create_focus_style(False, 'None'))
+                gr.Markdown('### Story & screenplay\nPaste or write a screenplay below. Save it to parse scene headings and dialogue into reviewable scene cards, then create draft coverage from those cards. Video generation starts only when you run the supervised production action or generate a selected shot in Review.', elem_classes=['advanced-create-panel', 'advanced-create-story'])
+                screenplay_text = gr.Textbox(label='Episode screenplay', placeholder='INT. APARTMENT KITCHEN - NIGHT\n\nMARA\nI never sent that letter.\n\nELI watches the envelope.', lines=14, elem_classes=['advanced-create-panel', 'advanced-create-story'])
+                with gr.Row(elem_classes=['advanced-create-panel', 'advanced-create-story']):
                     save_screenplay_button = gr.Button('Save & parse screenplay', variant='primary')
                     ai_screenplay_button = gr.Button('Draft screenplay with local AI', visible=False)
                     ai_expand_screenplay_button = gr.Button('Expand plan into screenplay', visible=False)
                     draft_screenplay_queue_button = gr.Button('Create draft shots from screenplay', visible=False)
                     screenplay_status = gr.Textbox(label='Screenplay status', interactive=False, scale=2)
-                screenplay_scene_table = gr.Dataframe(headers=['Order', 'Scene heading', 'Location', 'Characters', 'Dialogue'], interactive=False, type='array', label='Parsed scene cards', elem_classes=['advanced-create-panel'])
-                with gr.Row(visible=False, elem_classes=['advanced-create-panel']):
+                screenplay_scene_table = gr.Dataframe(headers=['Order', 'Scene heading', 'Location', 'Characters', 'Dialogue'], interactive=False, type='array', label='Parsed scene cards', elem_classes=['advanced-create-panel', 'advanced-create-story'])
+                with gr.Row(visible=False, elem_classes=['advanced-create-panel', 'advanced-create-coverage']):
                     coverage_scene = gr.Dropdown(choices=[], label='Scene for AI coverage', info='Choose a saved scene, then generate a tailored coverage package for it.', scale=3)
                     ai_coverage_button = gr.Button('Generate AI scene coverage', scale=1)
-                with gr.Accordion('Episode visual bible', open=False, elem_classes=['advanced-create-panel']):
+                with gr.Accordion('World continuity · visual bible', open=False, elem_classes=['advanced-create-panel', 'advanced-create-world']):
                     gr.Markdown('Keep the visual identity stable across short takes. These notes are saved with the episode and added to every shot preset; leave a field empty when it should remain flexible.')
                     with gr.Row():
                         bible_tone = gr.Textbox(label='Tone and genre', placeholder='Grounded family drama; intimate, restrained performances', lines=2, scale=1)
@@ -8695,7 +8723,7 @@ def build_ui():
                     with gr.Row():
                         save_bible_button = gr.Button('Save visual bible', variant='primary')
                         bible_status = gr.Textbox(label='Visual bible status', interactive=False, scale=3)
-                with gr.Accordion('Location and prop continuity library', open=False, elem_classes=['advanced-create-panel']):
+                with gr.Accordion('World continuity · locations and props', open=False, elem_classes=['advanced-create-panel', 'advanced-create-world']):
                     gr.Markdown('Save reusable places and story objects once, then assign them to shots. Their descriptions and continuity notes are carried into LTX presets, storyboard stills, and the delivery manifest.')
                     with gr.Row():
                         continuity_kind = gr.Dropdown(list(CONTINUITY_KINDS), value='Location', label='Asset type', scale=1)
@@ -8736,7 +8764,7 @@ def build_ui():
                     ai_coverage_cancel_button = gr.Button('Stop coverage', variant='stop')
                 ai_coverage_batch_status = gr.Textbox(label='AI scene coverage pass', value='Preflight the screenplay before generating tailored coverage.', interactive=False, visible=False)
                 ai_coverage_preflight_table = gr.Dataframe(headers=['Scene', 'Scene id', 'Result', 'Details'], interactive=False, type='array', label='AI scene coverage readiness', visible=False)
-                with gr.Accordion('AI shot direction pass · local writer', open=False, elem_classes=['advanced-create-panel']):
+                with gr.Accordion('Coverage & direction · AI shot pass', open=False, elem_classes=['advanced-create-panel', 'advanced-create-coverage']):
                     gr.Markdown('Draft filmable action, dialogue, camera direction, and continuity notes for a long queue one shot at a time. Existing AI direction is skipped by default. Each result is saved before the next call so a paused or stopped pass can resume safely.')
                     with gr.Row():
                         ai_draft_scope = gr.Dropdown(list(AI_DRAFT_SCOPES), value=AI_DRAFT_SCOPES[0], label='Direction scope', info='Missing AI direction is the safe default; All draft shots refresh every draft placeholder.', scale=3)
@@ -8747,9 +8775,9 @@ def build_ui():
                         ai_draft_cancel_button = gr.Button('Stop', variant='stop')
                     ai_draft_batch_status = gr.Textbox(label='AI shot direction pass', value='Run preflight before drafting a long queue.', interactive=False)
                     ai_draft_preflight_table = gr.Dataframe(headers=AI_DRAFT_HEADERS, interactive=False, type='array', label='AI shot direction readiness')
-                queue_coverage = gr.Dropdown(list(QUEUE_COVERAGE.keys()), value='Scaffold · 3 shots per beat', label='Queue coverage', info='Scaffold is a reviewable starter. Target coverage creates enough five-second placeholders to approximate each beat length.', visible=False)
-                blueprint_hint = gr.Markdown('Build episode plan uses the local writer for the narrative, cast, visual direction, and scene-aware shot coverage. It does not start image, voice, or video generation.', elem_classes=['advanced-create-panel'])
-                with gr.Row(visible=False):
+                queue_coverage = gr.Dropdown(list(QUEUE_COVERAGE.keys()), value='Scaffold · 3 shots per beat', label='Queue coverage', info='Scaffold is a reviewable starter. Target coverage creates enough five-second placeholders to approximate each beat length.', visible=False, elem_classes=['advanced-create-panel', 'advanced-create-coverage'])
+                blueprint_hint = gr.Markdown('Build episode plan uses the local writer for the narrative, cast, visual direction, and scene-aware shot coverage. It does not start image, voice, or video generation.', elem_classes=['advanced-create-panel', 'advanced-create-coverage'])
+                with gr.Row(visible=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
                     batch_scope = gr.Dropdown(list(BATCH_SCOPES), value=BATCH_SCOPES[0], label='Batch scope', info='Choose all unfinished shots, only unrendered shots, only errors, or only shots included in the cut.', scale=2)
                     batch_scene = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Batch scene', info='Limit preflight and rendering to one scene without changing the episode cut.', scale=2)
                 with gr.Row(visible=False):
@@ -8762,7 +8790,7 @@ def build_ui():
                     resume_queue_button = gr.Button('Resume batch')
                     cancel_queue_button = gr.Button('Stop batch after current shot', variant='stop')
                     recover_button = gr.Button('Recover interrupted renders')
-                with gr.Accordion('Dialogue audio pass', open=False, elem_classes=['advanced-create-panel']):
+                with gr.Accordion('Production · dialogue audio', open=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
                     gr.Markdown('Generate saved Qwen3-TTS dialogue tracks for an episode in cut order. Existing line audio is skipped, every line is persisted as its own orchestrated job, and a stopped or interrupted pass can resume with **Missing line audio only**. Pause waits at the next line boundary; Stop finishes the active line.')
                     with gr.Row():
                         dialogue_audio_scope = gr.Dropdown(list(DIALOGUE_AUDIO_SCOPES), value=DIALOGUE_AUDIO_SCOPES[0], label='Dialogue scope', info='Choose all dialogue shots, only missing tracks, or only dialogue included in the cut.', scale=3)
@@ -8773,7 +8801,7 @@ def build_ui():
                         cancel_dialogue_audio_button = gr.Button('Stop audio pass', variant='stop', scale=1)
                     dialogue_audio_batch_status = gr.Textbox(label='Dialogue audio pass', value='Run preflight before generating a supervised voice pass.', interactive=False)
                     dialogue_audio_preflight_table = gr.Dataframe(headers=['Shot', 'Speaker', 'Audio', 'Result', 'Details'], interactive=False, type='array', label='Dialogue audio readiness')
-                with gr.Accordion('AI storyboard pass', open=False, elem_classes=['advanced-create-panel']):
+                with gr.Accordion('Production · storyboard stills', open=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
                     gr.Markdown('Generate planning stills for a scene or an entire cut before spending video time. The pass runs locally through ComfyUI in shot order, records each seed and provider job, and can be paused or resumed between stills.')
                     with gr.Row():
                         storyboard_scope = gr.Dropdown(list(STORYBOARD_SCOPES), value=STORYBOARD_SCOPES[0], label='Storyboard scope', info='Missing stills is the safest first pass; All active shots regenerates the selected planning board.', scale=3)
@@ -8784,13 +8812,13 @@ def build_ui():
                         storyboard_cancel_button = gr.Button('Stop', variant='stop')
                     storyboard_batch_status = gr.Textbox(label='Storyboard pass', value='Run storyboard preflight before generating a planning pass.', interactive=False)
                     storyboard_preflight_table = gr.Dataframe(headers=['Shot', 'State', 'Result', 'Details'], interactive=False, type='array', label='Storyboard readiness')
-                with gr.Row(visible=False):
+                with gr.Row(visible=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
                     queue_shot = gr.Dropdown(choices=[], label='Queued shot to inspect', info='Pick a shot, open it, then switch to Review for detailed direction and takes.')
                     load_queue_button = gr.Button('Open in Review')
-                story_plan_preview = gr.Markdown('Choose an episode to begin.', elem_classes=['advanced-create-panel'])
-                beat_table = gr.Dataframe(headers=['Order', 'Beat', 'Summary', 'Minutes', 'State'], interactive=True, type='array', label='Editable story beats', elem_classes=['advanced-create-panel'])
+                story_plan_preview = gr.Markdown('Choose an episode to begin.', elem_classes=['advanced-create-panel', 'advanced-create-story'])
+                beat_table = gr.Dataframe(headers=['Order', 'Beat', 'Summary', 'Minutes', 'State'], interactive=True, type='array', label='Editable story beats', elem_classes=['advanced-create-panel', 'advanced-create-story'])
                 save_beats_button = gr.Button('Save beat edits', visible=False)
-                queue_table = gr.Dataframe(headers=['Order', 'Beat', 'Shot', 'Type', 'State', 'Seconds', 'Dialogue'], interactive=False, label='Render queue', elem_classes=['advanced-create-panel'])
+                queue_table = gr.Dataframe(headers=['Order', 'Beat', 'Shot', 'Type', 'State', 'Seconds', 'Dialogue'], interactive=False, label='Render queue', elem_classes=['advanced-create-panel', 'advanced-create-coverage'])
                 queue_preflight_status = gr.Textbox(label='Queue preflight', value='Run a whole-queue check before starting a batch.', interactive=False, visible=False)
                 queue_preflight_table = gr.Dataframe(headers=['Shot', 'State', 'Result', 'Details'], interactive=False, type='array', label='Batch readiness', visible=False)
                 batch_history_status = gr.Textbox(label='Batch history', value='No batch runs recorded for this episode.', interactive=False, visible=False)
@@ -9296,7 +9324,8 @@ def build_ui():
         project.change(cast_style_workspace_html, project, cast_style_workspace, queue=False, show_progress='hidden')
         project.change(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         project.change(guided_generation_options_state, project, guided_generation_options_outputs, queue=False, show_progress='hidden')
-        advanced_tools_toggle.change(advanced_create_tools_style, advanced_tools_toggle, advanced_tools_style, queue=False, show_progress='hidden')
+        advanced_tools_toggle.change(advanced_create_focus_style, [advanced_tools_toggle, advanced_create_focus], advanced_tools_style, queue=False, show_progress='hidden')
+        advanced_create_focus.change(advanced_create_focus_style, [advanced_tools_toggle, advanced_create_focus], advanced_tools_style, queue=False, show_progress='hidden')
         character_tools_toggle.change(advanced_character_tools_style, character_tools_toggle, character_tools_style, queue=False, show_progress='hidden')
         review_tools_toggle.change(
             advanced_review_tools_visibility,

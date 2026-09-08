@@ -2708,6 +2708,15 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('display:none', app.advanced_create_tools_style(False))
         self.assertEqual(app.advanced_create_tools_style(True), '')
 
+    def test_advanced_create_focus_reveals_one_stage_at_a_time(self):
+        hidden = app.advanced_create_focus_style(False, 'None')
+        self.assertIn('advanced-create-story', hidden)
+        self.assertIn('advanced-create-production', hidden)
+        story = app.advanced_create_focus_style(False, 'Story & screenplay')
+        self.assertNotIn('.advanced-create-story{display:none!important}', story)
+        self.assertIn('.advanced-create-coverage', story)
+        self.assertEqual(app.advanced_create_focus_style(True, 'None'), '')
+
     def test_advanced_character_tools_are_hidden_until_explicitly_opened(self):
         self.assertIn('advanced-character-panel', app.advanced_character_tools_style(False))
         self.assertIn('display:none', app.advanced_character_tools_style(False))

@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.16 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.17 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -415,12 +415,14 @@ The Create information-architecture slice is also implemented:
   reference, appearance, voice direction, shot usage, and linked world assets
   together, followed by the episode's shared visual language. The existing
   editor and generation labs remain behind the same advanced-tools control.
+- Create's technical controls now use stage-specific Advanced focus choices for
+  Story & screenplay, Coverage & direction, World continuity, and Production &
+  delivery. Only the selected inspector is shown unless the user explicitly
+  chooses to show all advanced tools.
 
 The next implementation order is:
 
-1. reduce the remaining Advanced surface into stage-specific inspectors with
-   the same shared progress and recovery feedback;
-2. simplify Review to an issue queue and Export to one delivery action.
+1. simplify Review to an issue queue and Export to one delivery action.
 
 Each step must preserve existing episode JSON/media, keep the orchestrator as
 the only model-switching layer, and add a focused regression test before the
