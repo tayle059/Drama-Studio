@@ -2191,6 +2191,8 @@ def queue_rows(value):
     beats = {b.get('id'): b for b in ep.get('story_plan', {}).get('beats', [])}
     rows = []
     for shot in sorted(ep.get('shots', []), key=lambda item: item.get('order', 0)):
+        if shot.get('archived', False):
+            continue
         state = str(shot.get('status', 'draft') or 'draft')
         if state == 'ready' and str(shot.get('stale_reason', '') or '').strip():
             state = 'ready · stale'
@@ -4628,14 +4630,16 @@ def draft_story_plan_with_ai(value, premise, target_minutes, endpoint, model='')
             core.story_plan_markdown(ep), queue_rows(value), plan_rows(value))
 
 
-def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, model='', coverage_label='Scaffold · 3 shots per beat'):
+def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, model='', coverage_label='Scaffold · 3 shots per beat', ai_coverage=False):
     """Build a reviewable episode blueprint from one premise using local AI.
 
     This intentionally stops before any image, audio, or video generation. It
     persists the story plan, expands it into a screenplay, parses the scene
-    cards, extracts the cast, drafts a visual direction, and creates editable
-    shot placeholders so the producer can review the complete package before
-    spending GPU time.
+    cards, extracts the cast, drafts a visual direction, and creates an
+    editable shot plan so the producer can review the complete package before
+    spending GPU time. The guided UI enables ``ai_coverage`` so the local
+    writer/director also creates scene-aware coverage with camera and
+    continuity direction; the legacy callable default remains scaffold-only.
     """
     if not value:
         raise ValueError('Choose an episode first.')
@@ -4654,12 +4658,14 @@ def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, mo
     # AI operation continues to persist its own replayable provider record.
     # A failed or interrupted run with the same inputs resumes from its first
     # missing artifact instead of repeating completed local-model calls.
-    stages = ['story', 'screenplay', 'cast', 'look', 'shots']
+    stages = ['story', 'screenplay', 'cast', 'look', 'coverage' if ai_coverage else 'shots']
     requested_settings = {
         'premise': premise_text,
         'target_minutes': float(target_minutes),
         'coverage': coverage_label,
     }
+    if ai_coverage:
+        requested_settings['ai_coverage'] = True
     _, starting_episode = load(value)
     resume_run = next((
         item for item in reversed(starting_episode.get('batch_runs', []) or [])
@@ -4734,7 +4740,55 @@ def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, mo
             completed.append('look')
 
         current = load(value)[1]
-        if 'shots' in resumable and bool(current.get('shots')):
+        if ai_coverage:
+            # Scene coverage creates the shot direction itself (action,
+            # camera, dialogue, speaker, and continuity notes). Existing
+            # unrendered scaffold placeholders are archived before adding the
+            # tailored coverage so a resumed plan never doubles the cut.
+            _, _, screenplay_scenes = core.load_screenplay(value)
+            coverage_scenes = [
+                scene for scene in screenplay_scenes
+                if str(scene.get('id', '') or '').strip()
+            ]
+            if not coverage_scenes:
+                raise ValueError('The saved screenplay has no scene headings for AI coverage.')
+            if not any(str(item.get('coverage_source', '') or '') == 'ai' for item in current.get('shots', [])):
+                path, current = load(value)
+                archived = 0
+                for shot in current.get('shots', []):
+                    if (
+                        not shot.get('output_path')
+                        and not shot.get('ai_draft')
+                        and str(shot.get('coverage_source', '') or '') != 'ai'
+                        and (str(shot.get('script_scene_id', '') or '').strip() or str(shot.get('beat_id', '') or '').strip())
+                        and str(shot.get('status', 'draft') or 'draft').casefold() in {'draft', 'ready', 'error'}
+                    ):
+                        shot['archived'] = True
+                        shot['include_in_cut'] = False
+                        shot['archive_reason'] = 'Replaced by AI scene coverage from the guided episode plan.'
+                        archived += 1
+                if archived:
+                    core.save_episode(path, current)
+            covered_ids = {
+                str(item.get('script_scene_id', '') or '')
+                for item in load(value)[1].get('shots', [])
+                if str(item.get('coverage_source', '') or '') == 'ai'
+            }
+            if set(str(scene.get('id', '') or '') for scene in coverage_scenes).issubset(covered_ids):
+                completed.append('coverage')
+            else:
+                mark('coverage', 'Creating scene coverage and shot direction.')
+                total_scenes = len(coverage_scenes)
+                for index, scene in enumerate(coverage_scenes, start=1):
+                    scene_id = str(scene.get('id', '') or '')
+                    if scene_id in covered_ids:
+                        continue
+                    mark('coverage', f'Generating coverage for scene {index}/{total_scenes}.')
+                    draft_scene_coverage_with_ai(value, scene_id, endpoint, model)
+                    covered_ids.add(scene_id)
+                completed.append('coverage')
+            queue = queue_rows(value)
+        elif 'shots' in resumable and bool(current.get('shots')):
             completed.append('shots')
             queue = queue_rows(value)
         else:
@@ -4767,12 +4821,15 @@ def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, mo
     _, _, scenes = core.load_screenplay(value)
     plan_rows_value = plan_rows(value)
     beat_count = len(episode.get('story_plan', {}).get('beats', []) or [])
-    shot_count = len(episode.get('shots', []) or [])
+    active_shot_count = sum(1 for shot in episode.get('shots', []) or [] if not shot.get('archived', False))
+    archived_shot_count = sum(1 for shot in episode.get('shots', []) or [] if shot.get('archived', False))
     cast_count = len(episode.get('characters', {}) or {})
+    coverage_note = 'AI scene coverage and shot direction are saved. ' if ai_coverage else ''
+    archived_note = f'{archived_shot_count} older scaffold shot(s) archived. ' if archived_shot_count else ''
     return (
         f'Story package ready · {beat_count} beats, {len(scenes)} screenplay scenes, {cast_count} cast member(s), '
-        f'and {shot_count} reviewable shots. {cast_status} {look_status} '
-        'Review and approve the package before generating character references, voices, storyboards, or video.',
+        f'and {active_shot_count} active reviewable shots. {cast_status} {look_status} '
+        f'{coverage_note}{archived_note}Review and approve the package before generating character references, voices, storyboards, or video.',
         core.story_plan_markdown(episode),
         screenplay,
         screenplay_scene_rows(scenes),
@@ -8472,7 +8529,7 @@ def build_ui():
                     ai_draft_batch_status = gr.Textbox(label='AI shot direction pass', value='Run preflight before drafting a long queue.', interactive=False)
                     ai_draft_preflight_table = gr.Dataframe(headers=AI_DRAFT_HEADERS, interactive=False, type='array', label='AI shot direction readiness')
                 queue_coverage = gr.Dropdown(list(QUEUE_COVERAGE.keys()), value='Scaffold · 3 shots per beat', label='Queue coverage', info='Scaffold is a reviewable starter. Target coverage creates enough five-second placeholders to approximate each beat length.', visible=False)
-                blueprint_hint = gr.Markdown('Build episode plan uses the local writer for the narrative, cast, and visual direction, then saves editable shot placeholders. It does not start image, voice, or video generation.', elem_classes=['advanced-create-panel'])
+                blueprint_hint = gr.Markdown('Build episode plan uses the local writer for the narrative, cast, visual direction, and scene-aware shot coverage. It does not start image, voice, or video generation.', elem_classes=['advanced-create-panel'])
                 with gr.Row(visible=False):
                     batch_scope = gr.Dropdown(list(BATCH_SCOPES), value=BATCH_SCOPES[0], label='Batch scope', info='Choose all unfinished shots, only unrendered shots, only errors, or only shots included in the cut.', scale=2)
                     batch_scene = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Batch scene', info='Limit preflight and rendering to one scene without changing the episode cut.', scale=2)
@@ -9134,7 +9191,7 @@ def build_ui():
         plan_button.click(guard(create_story_plan), [project, plan_premise, plan_target], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         ai_plan_button.click(guard(draft_story_plan_with_ai), [project, plan_premise, plan_target, lmstudio_endpoint, lmstudio_model], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         blueprint_button.click(
-             guard(build_episode_blueprint_with_ai),
+             guard(lambda *args: build_episode_blueprint_with_ai(*args, ai_coverage=True)),
              [project, plan_premise, plan_target, lmstudio_endpoint, lmstudio_model, queue_coverage],
              [screenplay_status, story_plan_preview, screenplay_text, screenplay_scene_table, queue_table, beat_table],
         ).then(guard(board), [project, selected], board_outputs).then(screenplay_scene_options, project, coverage_scene).then(

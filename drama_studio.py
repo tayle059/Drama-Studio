@@ -749,6 +749,7 @@ def draft_shots_from_script(project_value: str | Path, coverage: str = "scaffold
             project, episode = load_episode(project)
             episode["shots"][-1]["script_scene_id"] = scene_id
             episode["shots"][-1]["script_slot"] = marker
+            episode["shots"][-1]["coverage_source"] = "scaffold"
             save_episode(project, episode)
             existing.add(marker)
             created += 1
@@ -894,6 +895,7 @@ def draft_shots_from_plan(project_value: str | Path, coverage: str = "scaffold")
                 "output_path": "",
                 "last_error": "",
                 "planned_minutes": float(beat.get("planned_minutes", 0.0)),
+                "coverage_source": "scaffold",
                 "created_at": now_iso(),
             }
             episode.setdefault("shots", []).append(shot)

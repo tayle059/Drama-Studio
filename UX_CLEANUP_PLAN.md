@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.13 begins Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.14 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -360,6 +360,11 @@ The first Phase 2 slice is implemented:
 - Create begins with one episode description and **Build episode plan**.
 - That action chains beats, screenplay, cast extraction, visual direction, and
   an editable shot scaffold through the local writer.
+- In the guided path, the same action now continues through every saved
+  screenplay scene and asks the local writer for scene-aware coverage, action,
+  camera, dialogue, and continuity direction. Older unrendered scaffold shots
+  are archived in place and removed from the active cut so a resumed plan does
+  not duplicate coverage.
 - The package has one **Approve story package** gate backed by a content
   fingerprint, so creative edits invalidate stale approval automatically.
 - Provider fields and individual writer/batch action rows are hidden from the
@@ -405,13 +410,12 @@ The Create information-architecture slice is also implemented:
 
 The next implementation order is:
 
-1. finish scene coverage and shot direction inside **Build episode plan**;
-2. show parent-stage progress and restart recovery in the shared job bar;
-3. finish the Characters card layout so image, voice, world assets, and
+1. show parent-stage progress and restart recovery in the shared job bar;
+2. finish the Characters card layout so image, voice, world assets, and
    continuity edits are grouped by character or location;
-4. reduce the remaining Advanced surface into stage-specific inspectors with
+3. reduce the remaining Advanced surface into stage-specific inspectors with
    the same shared progress and recovery feedback;
-5. simplify Review to an issue queue and Export to one delivery action.
+4. simplify Review to an issue queue and Export to one delivery action.
 
 Each step must preserve existing episode JSON/media, keep the orchestrator as
 the only model-switching layer, and add a focused regression test before the

@@ -2353,6 +2353,73 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('REVIEW CHANGES', app.story_package_card_html('test'))
         self.assertEqual(app._episode_stage_snapshot('test')['action'], 'Review story package')
 
+    def test_guided_blueprint_can_generate_scene_aware_coverage_and_direction(self):
+        beats = [{'title': f'AI beat {i}', 'summary': f'A specific dramatic turn {i}.', 'planned_minutes': 4.0} for i in range(1, 13)]
+        screenplay = '\n\n'.join(
+            f'INT. LOCATION {index} - NIGHT\n\nMARA\nThe pressure rises in beat {index}.'
+            for index in range(1, 13)
+        )
+
+        class Response:
+            def __init__(self, content):
+                self.content = content
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                return False
+            def read(self):
+                return json.dumps({'choices': [{'message': {'content': self.content}}]}).encode('utf-8')
+
+        def fake_coverage(value, scene_id, endpoint='', model=''):
+            path, episode = app.load(value)
+            app.core.add_shot(path, f'{scene_id}_ai_establishing', scene_id, 'establishing', 'Mara holds the frame.', notes='Keep the green sweater and the guarded eyeline.')
+            path, episode = app.load(value)
+            episode['shots'][-1].update(script_scene_id=scene_id, coverage_source='ai')
+            app.core.save_episode(path, episode)
+            return 'Coverage saved.', app.queue_rows(value)
+
+        with patch.object(
+            app.urllib.request,
+            'urlopen',
+            side_effect=[
+                Response(json.dumps({'beats': beats})),
+                Response(screenplay),
+                Response(json.dumps({'characters': [{
+                    'name': 'Mara',
+                    'appearance': 'Adult woman with dark wavy hair and a green sweater.',
+                    'voice_direction': 'Low, restrained voice with careful pauses.',
+                    'voice_id': 'voice-mara',
+                }]})),
+                Response(json.dumps({
+                    'tone': 'Grounded intimate family drama.',
+                    'palette': 'Warm amber practicals.',
+                    'camera_language': 'Patient medium shots.',
+                    'continuity_rules': 'Mara keeps the green sweater.',
+                })),
+            ],
+        ), patch.object(app, 'draft_scene_coverage_with_ai', side_effect=fake_coverage) as coverage, \
+                patch.object(app.ORCHESTRATOR, 'prepare_provider', return_value=[]), \
+                patch.object(app.ORCHESTRATOR, 'restore_provider', return_value=[]):
+            status, _, _, _, queue, _ = app.build_episode_blueprint_with_ai(
+                'test', 'A secret arrives at the wrong door.', 60, 'http://127.0.0.1:1234', 'local-drama-7b', ai_coverage=True
+            )
+        self.assertIn('AI scene coverage and shot direction are saved', status)
+        self.assertEqual(coverage.call_count, 12)
+        self.assertEqual(len(queue), 12)
+        _, episode = app.load('test')
+        self.assertTrue(all(shot.get('coverage_source') == 'ai' for shot in episode['shots']))
+        self.assertEqual(episode['batch_runs'][-1]['completed_shots'], ['story', 'screenplay', 'cast', 'look', 'coverage'])
+
+    def test_queue_rows_hides_archived_coverage(self):
+        app.core.add_shot('test', 'active', 'Kitchen', 'establishing', 'The room waits.')
+        app.core.add_shot('test', 'old', 'Kitchen', 'reaction', 'The old take waits.')
+        path, episode = app.load('test')
+        episode['shots'][1]['archived'] = True
+        episode['shots'][1]['include_in_cut'] = False
+        app.core.save_episode(path, episode)
+        rows = app.queue_rows('test')
+        self.assertEqual([row[2] for row in rows], ['active'])
+
     def test_story_package_resume_reuses_completed_saved_stages(self):
         premise = 'A secret arrives at the wrong door.'
         app.core.create_story_plan('test', premise, 60)
