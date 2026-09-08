@@ -36,6 +36,11 @@ and visual shot strip stay visible, while the detailed shot inspector,
 continuity controls, camera recipe, and render actions appear after selecting
 **Show advanced shot tools**.
 
+After you approve the story package and **Cast & style**, Create reveals one
+**Generate episode** action. It uses the saved local settings to generate saved
+dialogue, render the included shots, and assemble the delivery package. The
+full supervised pipeline remains available inside Export for advanced control.
+
 The guided path also has a separate **Cast & style** checkpoint in
 **Characters**. Review the generated identity cards, references, voice
 direction, and visual bible there, then choose **Approve cast & style** before

@@ -135,13 +135,17 @@ action and no more than two visible secondary actions.
 The 0.99.13 guided shell is in place. **Build episode plan** chains beats,
 screenplay, cast extraction, visual direction, and the editable shot scaffold.
 Story approval stores a narrative fingerprint, while the working cast/style
-gate stores a separate fingerprint for identity and look changes. The current
+gate stores a separate fingerprint for identity and look changes. Once both
+gates are approved, Create exposes one **Generate episode** action that runs
+the saved production defaults through dialogue, video, and export while the
+existing advanced pipeline remains available for specialists. The current
 priority is to complete the guided path in this order:
 
 1. add tailored scene coverage and shot direction to **Build episode plan**;
 2. persist parent-stage progress and restart recovery in the shared job bar;
 3. finish the Characters workspace as one approval-ready cast/style board;
-4. add one **Generate episode** action that supervises the production queue;
+4. extend **Generate episode** with storyboard and review stages while keeping
+   the defaults safe for the local GPU;
 5. move individual writing, queue, and render passes into an explicit Advanced
    inspector;
 6. simplify Review and Export around issue resolution and one delivery action;

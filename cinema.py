@@ -1217,8 +1217,8 @@ def _episode_stage_snapshot(value):
         subtitle = 'The cast and visual direction are ready for your second approval checkpoint.'
     elif not production_ready:
         remaining = max(0, len(included) - len(rendered))
-        action, workspace = 'Continue production', 'create'
-        subtitle = f'{remaining} included shot(s) still need a finished take.'
+        action, workspace = 'Generate episode', 'create'
+        subtitle = f'{remaining} included shot(s) still need a finished take. Drama Studio will render and assemble them for you.'
     elif not review_ready:
         action, workspace = 'Review the episode', 'review'
         subtitle = f'Review {unrated} remaining shot decision(s), then approve the cut.'
@@ -1273,6 +1273,42 @@ def home_view(value):
 def next_home_workspace(value):
     """Return the stable tab id for Home's single next-action button."""
     return str(_episode_stage_snapshot(value).get('workspace', 'home'))
+
+
+def _guided_generation_readiness(value):
+    """Return whether the one-click episode run can be offered safely."""
+    value = value or startup_episode_key()
+    if not value:
+        return False, 'Create an episode first.', False
+    try:
+        _, episode = load(value)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False, 'Choose an episode before generating it.', False
+    _, story_approved = _story_approval(episode)
+    if not story_approved:
+        return False, 'Approve the story package in Create before generating the episode.', False
+    _, cast_style_approved = _cast_style_approval(episode)
+    if not cast_style_approved:
+        return False, 'Approve cast & style in Characters before generating the episode.', False
+    active_states = {'running', 'resumed', 'pausing', 'paused', 'stopping'}
+    active = any(
+        isinstance(item, dict)
+        and str(item.get('kind', '') or '').casefold() == 'production_pipeline'
+        and str(item.get('status', '') or '').casefold() in active_states
+        for item in (episode.get('batch_runs', []) or [])
+    )
+    if active:
+        return False, 'Episode generation is already running. Follow progress in the job bar.', True
+    return True, 'Ready to generate the approved episode. Existing completed shots will be reused.', False
+
+
+def guided_generation_state(value):
+    """Hydrate the simple Create action without exposing pipeline settings."""
+    ready, message, active = _guided_generation_readiness(value)
+    return (
+        gr.Button(value='Generate episode', visible=bool(ready), interactive=bool(ready and not active)),
+        gr.Textbox(value=message, visible=bool(ready)),
+    )
 
 
 def shared_job_bar_html(value):
@@ -8103,6 +8139,30 @@ def production_pipeline_live(
         raise
 
 
+def guided_generate_episode(value):
+    """Run the saved production defaults after the creative approvals."""
+    ready, message, active = _guided_generation_readiness(value)
+    if active:
+        raise ValueError('Episode generation is already running. Follow progress in the job bar.')
+    if not ready:
+        raise ValueError(message)
+    export_profile, subtitle_mode = load_export_settings(value)
+    comfy_endpoint, comfy_checkpoint, comfy_identity_mode = load_comfyui_settings(value)
+    yield from production_pipeline_live(
+        value,
+        scope='Included cut only',
+        generate_dialogue=True,
+        export_profile=export_profile,
+        subtitle_mode=subtitle_mode,
+        scene_filter=ALL_SCENES,
+        generate_storyboards=False,
+        storyboard_scope='Missing storyboard stills',
+        storyboard_endpoint=comfy_endpoint,
+        storyboard_checkpoint=comfy_checkpoint,
+        storyboard_identity_mode=comfy_identity_mode,
+    )
+
+
 def build_ui():
     css = '''.gradio-container {max-width:1440px!important} #masthead {padding:20px 4px 8px}
     #masthead h1 {font-size:32px;letter-spacing:-1px;margin-bottom:2px} #masthead p {color:#9ca3af}
@@ -8201,6 +8261,13 @@ def build_ui():
                     approve_story_button = gr.Button('Approve story package', variant='primary', scale=1)
                     story_approval_status = gr.Textbox(label='Next step', value='Build or review the story package, then approve it.', interactive=False, scale=3)
                 story_package_preview = gr.HTML(value=startup_story_package_preview)
+                generate_episode_button = gr.Button('Generate episode', variant='primary', visible=False)
+                guided_generation_status = gr.Textbox(
+                    label='Episode generation',
+                    value='Approve cast & style to unlock episode generation.',
+                    interactive=False,
+                    visible=False,
+                )
                 advanced_tools_toggle = gr.Checkbox(label='Show advanced tools', value=False, info='Open the manual screenplay editor, tables, individual AI passes, queue controls, and render settings when you need them.')
                 advanced_tools_style = gr.HTML(value=advanced_create_tools_style(False))
                 gr.Markdown('### Screenplay workspace\nPaste or write a screenplay below. Save it to parse scene headings and dialogue into reviewable scene cards, then create draft coverage from those cards. Video generation starts only when you run the supervised production action or generate a selected shot in Review.', elem_classes=['advanced-create-panel'])
@@ -8733,6 +8800,7 @@ def build_ui():
         handoff_outputs = [handoff_table, handoff_status]
         orchestration_job_outputs = [orchestration_job_table, orchestration_job_status, orchestration_job_selector]
         home_outputs = [home_summary, home_continue_button, home_stage_rail]
+        guided_generation_outputs = [generate_episode_button, guided_generation_status]
         ui_refresh_timer = gr.Timer(3.0, active=True)
         home_continue_button.click(
             lambda value: gr.Tabs(selected=next_home_workspace(value)),
@@ -8747,6 +8815,7 @@ def build_ui():
         ui_refresh_timer.tick(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         system_check_button.click(runtime_diagnostics, outputs=runtime_outputs).then(
             run_provider_benchmark,
             project,
@@ -8817,6 +8886,7 @@ def build_ui():
         project.change(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
         project.change(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
         project.change(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
+        project.change(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         advanced_tools_toggle.change(advanced_create_tools_style, advanced_tools_toggle, advanced_tools_style, queue=False, show_progress='hidden')
         character_tools_toggle.change(advanced_character_tools_style, character_tools_toggle, character_tools_style, queue=False, show_progress='hidden')
         review_tools_toggle.change(
@@ -8945,16 +9015,33 @@ def build_ui():
         ).then(story_package_card_html, project, story_package_card).then(story_package_preview_html, project, story_package_preview).then(home_view, project, home_outputs).then(
             dashboard, project, dashboard_outputs
         ).then(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas)
+        generate_episode_button.click(
+            guided_generate_episode,
+            project,
+            [guided_generation_status, final, download],
+            concurrency_limit=1,
+        ).then(batch_history, project, [batch_history_table, batch_history_status]).then(
+            export_preflight, project, [export_preflight_table, export_preflight_status]
+        ).then(delivery_manifest_state, project, [manifest_file, manifest_status]
+        ).then(edit_list_state, project, [edit_list_file, edit_list_status]
+        ).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]
+        ).then(dashboard, project, dashboard_outputs).then(home_view, project, home_outputs).then(
+            guided_generation_state, project, guided_generation_outputs
+        ).then(production_pipeline_resume_state, project, production_resume_status)
         approve_story_button.click(
             guard(approve_story_package),
             project,
             [story_package_card, story_approval_status],
-        ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards)
+        ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
+            guided_generation_state, project, guided_generation_outputs
+        )
         approve_cast_style_button.click(
             guard(approve_cast_style),
             project,
             [cast_style_card, cast_style_approval_status],
-        ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards)
+        ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
+            guided_generation_state, project, guided_generation_outputs
+        )
         ai_queue_button.click(guard(draft_queue_with_ai), [project, lmstudio_endpoint, lmstudio_model], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         draft_queue_button.click(guard(draft_story_queue), [project, queue_coverage], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         save_beats_button.click(guard(save_story_plan), [project, beat_table], [status, story_plan_preview, beat_table, queue_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])

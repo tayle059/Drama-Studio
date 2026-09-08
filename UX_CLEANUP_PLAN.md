@@ -390,6 +390,10 @@ The Create information-architecture slice is also implemented:
 - Review keeps the screening room, take decision, shot board, and visual shot
   strip visible while hiding the detailed shot inspector, continuity controls,
   camera recipe, and render actions behind **Show advanced shot tools**.
+- After story and cast/style approval, Create exposes one **Generate episode**
+  action. It reuses the saved delivery and local-provider settings, runs the
+  supervised dialogue/video/export pipeline for the included cut, and leaves
+  the detailed pipeline controls in Export for advanced users.
 
 The next implementation order is:
 
@@ -397,8 +401,8 @@ The next implementation order is:
 2. show parent-stage progress and restart recovery in the shared job bar;
 3. finish the Characters card layout so image, voice, world assets, and
    continuity edits are grouped by character or location;
-4. add one **Generate episode** action that supervises storyboard, dialogue,
-   video, review, and assembly;
+4. extend **Generate episode** to supervise storyboard and review stages while
+   keeping the first run safe for the local GPU;
 5. reduce the remaining Advanced surface into stage-specific inspectors with
    the same shared progress and recovery feedback;
 6. simplify Review to an issue queue and Export to one delivery action.

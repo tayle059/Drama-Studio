@@ -2484,11 +2484,49 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('APPROVED', card)
         self.assertIn('Next: generate the episode', approval_status)
         _, action, _ = app.home_view('test')
-        self.assertEqual(action, 'Continue production')
+        self.assertEqual(action, 'Generate episode')
         self.assertEqual(app.next_home_workspace('test'), 'create')
         app.save_cast('test', 'Mara', 'New wardrobe', 'Quiet voice', str(reference), selected='mara', voice_id='voice-mara')
         self.assertIn('REVIEW CHANGES', app.cast_style_card_html('test'))
         self.assertEqual(app._episode_stage_snapshot('test')['action'], 'Approve cast and style')
+
+    def test_guided_episode_generation_requires_approvals_and_uses_saved_defaults(self):
+        with patch.object(app, '_guided_generation_readiness', return_value=(False, 'Approve cast & style first.', False)):
+            with self.assertRaisesRegex(ValueError, 'Approve cast & style'):
+                list(app.guided_generate_episode('test'))
+
+        with patch.object(app, '_guided_generation_readiness', return_value=(True, 'Ready.', False)), \
+                patch.object(app, 'load_export_settings', return_value=('YouTube landscape · 1080p', app.core.EXPORT_SUBTITLE_MODES[0])), \
+                patch.object(app, 'load_comfyui_settings', return_value=('http://127.0.0.1:8188', 'sd_xl_base_1.0.safetensors', 'SDXL baseline')), \
+                patch.object(app, 'production_pipeline_live', return_value=iter([('done', None, None)])) as pipeline:
+            events = list(app.guided_generate_episode('test'))
+        self.assertEqual(events, [('done', None, None)])
+        pipeline.assert_called_once_with(
+            'test',
+            scope='Included cut only',
+            generate_dialogue=True,
+            export_profile='YouTube landscape · 1080p',
+            subtitle_mode=app.core.EXPORT_SUBTITLE_MODES[0],
+            scene_filter=app.ALL_SCENES,
+            generate_storyboards=False,
+            storyboard_scope='Missing storyboard stills',
+            storyboard_endpoint='http://127.0.0.1:8188',
+            storyboard_checkpoint='sd_xl_base_1.0.safetensors',
+            storyboard_identity_mode='SDXL baseline',
+        )
+
+    def test_guided_generation_state_only_reveals_the_action_when_ready(self):
+        with patch.object(app, '_guided_generation_readiness', return_value=(False, 'Approve the story first.', False)):
+            button, status = app.guided_generation_state('test')
+        self.assertFalse(button.visible)
+        self.assertFalse(status.visible)
+
+        with patch.object(app, '_guided_generation_readiness', return_value=(True, 'Ready to generate.', False)):
+            button, status = app.guided_generation_state('test')
+        self.assertTrue(button.visible)
+        self.assertTrue(button.interactive)
+        self.assertTrue(status.visible)
+        self.assertEqual(status.value, 'Ready to generate.')
 
     def test_story_package_preview_keeps_the_guided_path_readable(self):
         app.core.save_screenplay('test', 'INT. KITCHEN - NIGHT\n\nMARA\nI kept the letter.')
