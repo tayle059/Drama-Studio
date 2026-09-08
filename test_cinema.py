@@ -2420,6 +2420,19 @@ MARA follows him outside, holding the unopened envelope.'''
         rows = app.queue_rows('test')
         self.assertEqual([row[2] for row in rows], ['active'])
 
+    def test_shared_job_bar_marks_stale_parent_run_as_restart_recovery(self):
+        _, run_id = app.core.begin_batch_run(
+            'test', ['shot_001'], 'Production pipeline', kind='production_pipeline',
+            settings={'scope': 'Included cut only'},
+        )
+        path, episode = app.load('test')
+        episode['batch_runs'][-1].update(stage='video_render', current_shot='shot_001', started_at='2026-09-07T20:00:00+00:00')
+        app.core.save_episode(path, episode)
+        bar = app.shared_job_bar_html('test')
+        self.assertIn('Restart recovery available', bar)
+        self.assertIn('Resume available', bar)
+        self.assertIn('video render', bar.lower())
+
     def test_story_package_resume_reuses_completed_saved_stages(self):
         premise = 'A secret arrives at the wrong door.'
         app.core.create_story_plan('test', premise, 60)

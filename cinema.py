@@ -41,6 +41,10 @@ from PIL import Image, ImageDraw, ImageOps
 LOCK = threading.Lock()
 BATCH_CANCEL = threading.Event()
 BATCH_PAUSE = threading.Event()
+# Parent runs are persisted so they survive a restart. This in-memory marker
+# lets the shared job bar distinguish a run that is executing in this process
+# from one left active by a previous session without guessing from timestamps.
+LIVE_PARENT_RUNS = set()
 REPLAYABLE_ORCHESTRATION_KINDS = {
     'video_render',
     'shot_storyboard',
@@ -94,6 +98,28 @@ CUT_TIMELINE_HEADERS = [
     'Order', 'Shot', 'Scene', 'Include', 'Duration (s)', 'Effective (s)',
     'Start (s)', 'End (s)', 'Dialogue', 'Audio', 'Review', 'State', 'Transition',
 ]
+
+
+def _parent_run_key(project, run_id):
+    """Return the process-local identity used for live guided runs."""
+    try:
+        project_key = str(Path(project).resolve())
+    except (OSError, TypeError, ValueError):
+        project_key = str(project or '')
+    return project_key, str(run_id or '')
+
+
+def _mark_parent_run_live(project, run_id):
+    if run_id:
+        LIVE_PARENT_RUNS.add(_parent_run_key(project, run_id))
+
+
+def _parent_run_is_live(project, run_id):
+    return _parent_run_key(project, run_id) in LIVE_PARENT_RUNS
+
+
+def _unmark_parent_run_live(project, run_id):
+    LIVE_PARENT_RUNS.discard(_parent_run_key(project, run_id))
 
 
 def _local_model_reference(model_id, fallback=''):
@@ -1292,7 +1318,7 @@ def _guided_generation_readiness(value):
         return False, 'Approve cast & style in Characters before generating the episode.', False
     if _episode_stage_snapshot(value).get('action') != 'Generate episode':
         return False, 'This episode is already in review or delivery. Use Home for the next step.', False
-    active_states = {'running', 'resumed', 'pausing', 'paused', 'stopping'}
+    active_states = {'running', 'pausing', 'paused', 'stopping'}
     active = any(
         isinstance(item, dict)
         and str(item.get('kind', '') or '').casefold() == 'production_pipeline'
@@ -1340,7 +1366,7 @@ def shared_job_bar_html(value):
         )
 
     runs = [item for item in (episode.get('batch_runs', []) or []) if isinstance(item, dict)]
-    active_states = {'running', 'resumed', 'pausing', 'paused', 'stopping'}
+    active_states = {'running', 'pausing', 'paused', 'stopping'}
     active_run = next(
         (
             item for item in reversed(runs)
@@ -1354,12 +1380,37 @@ def shared_job_bar_html(value):
             (item for item in reversed(runs) if str(item.get('status', '') or '').casefold() in active_states),
             None,
         )
+    stale_parent_run = None
+    if (
+        active_run
+        and str(active_run.get('kind', '') or '').casefold() in {'production_pipeline', 'story_package'}
+        and str(active_run.get('started_at', '') or '').strip()
+    ):
+        if not _parent_run_is_live(project, active_run.get('id', '')):
+            # A previous UI process left this parent active. Keep the record
+            # untouched until the user chooses Resume, where saved outputs are
+            # verified and provider jobs are reconciled explicitly.
+            stale_parent_run = active_run
+            active_run = None
     jobs = ORCHESTRATOR.list_jobs(project)[:25]
     active_job = next(
         (item for item in jobs if str(item.get('status', '') or '').casefold() in {'queued', 'running', 'retrying'}),
         None,
     )
 
+    if stale_parent_run:
+        raw_stage = str(stale_parent_run.get('stage', '') or stale_parent_run.get('kind', 'production')).replace('_', ' ').strip()
+        stage = raw_stage.title() or 'Production'
+        current = str(stale_parent_run.get('current_shot', '') or stale_parent_run.get('current_item', '') or '').strip()
+        detail = f'Previous session ended during {stage.lower()}. Choose Resume after recovery checks.'
+        if current:
+            detail += f' Last item: {current}.'
+        return (
+            '<div class="studio-job-bar is-warning"><span class="job-dot"></span>'
+            '<div class="job-copy"><strong>Restart recovery available</strong>'
+            f'<small>{html.escape(detail[:220])}</small></div>'
+            '<span class="job-state">Resume available</span></div>'
+        )
     if active_run:
         raw_stage = str(active_run.get('stage', '') or active_run.get('kind', 'production')).replace('_', ' ').strip()
         stage = raw_stage.title() or 'Production'
@@ -2350,12 +2401,19 @@ def _latest_resumable_production_run(value):
     """Return the newest interrupted production run with saved settings."""
     if not value:
         return None
-    _, episode = load(value)
+    project, episode = load(value)
+    active_states = {'running', 'pausing', 'paused', 'stopping'}
     runs = [
         item for item in (episode.get('batch_runs', []) or [])
         if isinstance(item, dict)
         and str(item.get('kind', '') or '') == 'production_pipeline'
-        and str(item.get('status', '') or '').lower() in {'interrupted', 'stopped', 'failed'}
+        and (
+            str(item.get('status', '') or '').lower() in {'interrupted', 'stopped', 'failed'}
+            or (
+                str(item.get('status', '') or '').lower() in active_states
+                and not _parent_run_is_live(project, item.get('id', ''))
+            )
+        )
         and isinstance(item.get('settings', {}), dict)
         and item.get('settings')
     ]
@@ -2378,6 +2436,13 @@ def resume_production_pipeline(value):
     run = _latest_resumable_production_run(value)
     if not run:
         raise ValueError('No interrupted production pipeline with saved settings is available.')
+    if str(run.get('status', '') or '').lower() in {'running', 'pausing', 'paused', 'stopping'}:
+        # Recovery is explicit and verifies any persisted shot output before
+        # changing a stale parent run to interrupted/resumable.
+        core.recover_interrupted_renders(value)
+        run = _latest_resumable_production_run(value)
+        if not run:
+            raise ValueError('The previous pipeline is still active. Wait for it to finish before resuming.')
     settings = dict(run.get('settings') or {})
     if bool(settings.get('generate_storyboards')):
         # Resuming is incremental, even if the original run requested every
@@ -4685,6 +4750,7 @@ def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, mo
         kind='story_package',
         settings=run_settings,
     )
+    _mark_parent_run_live(value, run_id)
     completed = []
 
     def mark(stage, message=''):
@@ -4816,7 +4882,9 @@ def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, mo
             error=str(exc),
             finished=True,
         )
+        _unmark_parent_run_live(value, run_id)
         raise
+    _unmark_parent_run_live(value, run_id)
     _, episode = load(value)
     _, _, scenes = core.load_screenplay(value)
     plan_rows_value = plan_rows(value)
@@ -8122,6 +8190,7 @@ def production_pipeline_live(
         kind='production_pipeline',
         settings=pipeline_settings,
     )
+    _mark_parent_run_live(value, run_id)
     stage_results = {}
 
     def update(stage, *, status='running', message='', error=None, stop_requested=None):
@@ -8301,6 +8370,8 @@ def production_pipeline_live(
         except Exception:
             pass
         raise
+    finally:
+        _unmark_parent_run_live(value, run_id)
 
 
 def guided_generate_episode(value, include_storyboards=False, include_visual_review=False):

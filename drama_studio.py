@@ -1457,8 +1457,9 @@ def recover_interrupted_renders(project_value: str | Path) -> str:
     # not treat a dead Wan2GP process as still active.
     orphaned_jobs = ORCHESTRATOR.recover_jobs(project)
     interrupted = [shot for shot in episode.get("shots", []) if shot.get("status") == "rendering"]
+    active_states = {"running", "pausing", "paused", "stopping"}
     running_runs = [run for run in episode.get("batch_runs", [])
-                    if isinstance(run, dict) and run.get("status") == "running"]
+                    if isinstance(run, dict) and str(run.get("status", "") or "").casefold() in active_states]
     if not interrupted and not running_runs and not orphaned_jobs:
         return "No interrupted renders were found."
     recovered = 0

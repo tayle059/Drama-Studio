@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.14 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.15 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -407,15 +407,18 @@ The Create information-architecture slice is also implemented:
   completed stages and the active child pass (for example, `2/4 items` while
   video rendering is in progress). Interrupted production runs advertise a
   saved resume path directly in the bar.
+- The shared bar now distinguishes a live parent run from a parent record left
+  by a closed session. A stale run shows **Restart recovery available** and
+  routes the user through saved-output verification before resuming; it does
+  not relabel an active provider job during a read-only refresh.
 
 The next implementation order is:
 
-1. show parent-stage progress and restart recovery in the shared job bar;
-2. finish the Characters card layout so image, voice, world assets, and
+1. finish the Characters card layout so image, voice, world assets, and
    continuity edits are grouped by character or location;
-3. reduce the remaining Advanced surface into stage-specific inspectors with
+2. reduce the remaining Advanced surface into stage-specific inspectors with
    the same shared progress and recovery feedback;
-4. simplify Review to an issue queue and Export to one delivery action.
+3. simplify Review to an issue queue and Export to one delivery action.
 
 Each step must preserve existing episode JSON/media, keep the orchestrator as
 the only model-switching layer, and add a focused regression test before the
