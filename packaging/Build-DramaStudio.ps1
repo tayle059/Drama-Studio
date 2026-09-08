@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$version = '0.99.37'
+$version = '0.99.39'
 $source = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $launcher = Join-Path $PSScriptRoot 'DramaStudio.Launcher'
 $stage = Join-Path $source 'dist\Drama Studio'

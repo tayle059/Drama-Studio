@@ -1,6 +1,7 @@
 import unittest
 
 from presenters.characters import render_cast_style_card, render_character_board
+from presenters.camera import camera_physics, render_camera_preview
 from presenters.create import render_story_package_card, render_story_package_preview
 from presenters.export import render_export_delivery_card
 from presenters.home import render_episode_cards, render_home
@@ -207,6 +208,25 @@ class WorkflowPresenterTests(unittest.TestCase):
 
     def test_workflow_canvas_empty_guidance(self):
         self.assertIn('Choose or create an episode', render_workflow_canvas([]))
+
+
+class CameraPresenterTests(unittest.TestCase):
+    def test_camera_physics_is_reproducible(self):
+        physics = camera_physics('24mm wide', 'Wide establishing shot', 'Deep focus', 'Eye level', 'Deep focus', 'f/5.6')
+        self.assertEqual(physics['focal_length_mm'], 24.0)
+        self.assertGreater(physics['horizontal_fov_deg'], 70)
+        self.assertEqual(physics['subject_distance_m'], 8.0)
+
+    def test_camera_preview_escapes_recipe_text(self):
+        preview = render_camera_preview(
+            'Close-up', '85mm <portrait>', 'Shallow depth of field',
+            'Shoulder & height', 'Subject lock', 'f/1.8',
+            'Slow push in', 'Moody low key lighting',
+        )
+        self.assertIn('<svg', preview)
+        self.assertIn('85mm &lt;portrait&gt;', preview)
+        self.assertIn('Shoulder &amp; height', preview)
+        self.assertIn('Slow push in', preview)
 
 
 if __name__ == '__main__':
