@@ -1,4 +1,4 @@
-# Drama Studio 0.99.43
+# Drama Studio 0.99.44
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,13 +6,14 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.43 continues the guided-workflow redesign. Home now shows one
+Version 0.99.44 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
 without guessing. Model health, benchmarks, handoff details,
 and raw job recovery moved to **Settings & diagnostics**. Startup hydration no
-longer renders an orphan provider-job selector above the masthead. During a
+longer renders orphan provider-job or shot-browser selectors above the
+workspace. During a
 long-running job, the shared bar reveals Pause, Resume, Stop, or one recovery
 action for the saved run. Export results now
 remain inside **Export**, and normal creative screens no longer require manual

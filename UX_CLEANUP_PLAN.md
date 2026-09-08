@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.43 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.44 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -431,6 +431,9 @@ The Create information-architecture slice is also implemented:
 - Shared job-action decisions now live in `ui/job_controls.py` as a pure
   adapter contract, covering active parent runs, paused work, stale recovery,
   failed runs, and provider jobs that have no parent record.
+- Review startup now hydrates the first shot key from episode data instead of
+  calling the component-returning shot browser while the Blocks tree is being
+  built, keeping the default Review surface free of an unlabeled dropdown.
 - Characters now opens with an identity board that keeps each character's
   reference, appearance, voice direction, shot usage, and linked world assets
   together, followed by the episode's shared visual language. The existing

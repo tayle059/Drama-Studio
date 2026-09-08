@@ -1236,6 +1236,11 @@ class CinemaTests(unittest.TestCase):
         self.assertEqual(key, 'wide')
         self.assertIn('1/3 shots shown', status)
 
+    def test_startup_shot_key_uses_data_only_hydration(self):
+        app.core.add_shot(self.project, 'first', 'Kitchen', 'dialogue', 'She waits.')
+        app.core.add_shot(self.project, 'second', 'Hallway', 'reaction', 'He turns.')
+        self.assertEqual(app.startup_shot_key('test'), 'first')
+
     def test_shot_browser_scene_navigator_filters_without_losing_selection(self):
         app.core.add_shot(self.project, 'kitchen-wide', 'Kitchen', 'establishing', 'Open the door.')
         app.core.add_shot(self.project, 'kitchen-line', 'Kitchen', 'dialogue', 'Stay.', dialogue='Stay.')

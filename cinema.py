@@ -583,7 +583,15 @@ def startup_shot_key(value=None):
     value = value or startup_episode_key()
     if not value:
         return None
-    return shot_browser(value)[2]
+    # Keep startup hydration data-only. ``shot_browser`` returns a Gradio
+    # component update for event handlers; calling it while constructing the
+    # Blocks tree would register an orphan, unlabeled dropdown above Review.
+    _, episode = load(value)
+    shots = sorted(
+        [item for item in episode.get('shots', []) if isinstance(item, dict)],
+        key=lambda item: (item.get('order', 0), item.get('id', '')),
+    )
+    return shots[0].get('id') if shots else None
 
 
 def episode_status(value):
