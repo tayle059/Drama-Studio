@@ -8027,7 +8027,7 @@ def format_generation_error(error):
     if 'lm studio' in lowered or '127.0.0.1:1234' in lowered:
         return f'The local writing or review model is unavailable. Start LM Studio and load the saved model, then retry. Details: {detail}'
     if 'comfyui' in lowered or '8188' in lowered:
-        return f'The local image provider is unavailable. Start ComfyUI and run the provider check before retrying. Details: {detail}'
+        return f'Drama Studio could not reach or start the local image provider. Check the saved ComfyUI log, then retry the shot. Details: {detail}'
     if 'disk' in lowered or 'no space' in lowered:
         return f'Generation needs more free disk space. Clear or move completed exports, then retry. Details: {detail}'
     return f'Generation did not finish. Review the saved job log and retry this shot. Details: {detail}'

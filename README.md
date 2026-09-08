@@ -1,4 +1,4 @@
-# Drama Studio 0.99.54
+# Drama Studio 0.99.55
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.54 continues the guided-workflow redesign. Home now shows one
+Version 0.99.55 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -212,7 +212,8 @@ re-entering their settings. New Qwen visual-review jobs also retain the shot,
 take, and review-focus context needed to replay a failed frame review.
 
 **Characters** includes an optional **Generate a local character reference**
-panel. Start ComfyUI with its API enabled, place an SDXL checkpoint in its
+panel. The orchestrator starts the local ComfyUI API on demand when an image
+job needs it; place an SDXL checkpoint in its
 `models/checkpoints` folder, use **Discover checkpoints**, then generate a
 portrait. Drama Studio saves the image inside the episode, makes it available
 to the shot reference picker, and records the prompt, seed, checkpoint,

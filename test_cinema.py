@@ -197,8 +197,8 @@ class CinemaTests(unittest.TestCase):
 
     def test_generation_error_explains_provider_recovery(self):
         message = app.format_generation_error(RuntimeError('ComfyUI endpoint http://127.0.0.1:8188 refused connection'))
-        self.assertIn('Start ComfyUI', message)
-        self.assertIn('provider check', message)
+        self.assertIn('could not reach or start the local image provider', message)
+        self.assertIn('saved ComfyUI log', message)
 
     def test_orchestrator_job_controls_cancel_and_retry(self):
         queued = app.ORCHESTRATOR.start_job(

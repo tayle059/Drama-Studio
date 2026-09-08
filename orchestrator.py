@@ -17,6 +17,7 @@ import subprocess
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from contextlib import contextmanager
@@ -101,6 +102,7 @@ class Orchestrator:
         self._lock = threading.RLock()
         self._active: dict[str, Any] | None = None
         self._suspended_writer_models: dict[str, list[str]] = {}
+        self._provider_processes: dict[str, subprocess.Popen[Any]] = {}
         self._registry = self._load_registry()
         self._recover_stale_state()
 
@@ -515,6 +517,108 @@ class Orchestrator:
         except (OSError, urllib.error.URLError, TimeoutError) as exc:
             return False, str(exc)
 
+    @staticmethod
+    def _comfyui_endpoint(endpoint: str = "") -> tuple[str, str, int]:
+        """Normalize a ComfyUI URL and return its loopback launch address."""
+        base = str(endpoint or os.environ.get('DRAMA_STUDIO_COMFYUI_ENDPOINT', 'http://127.0.0.1:8188') or '').strip().rstrip('/')
+        if not base:
+            base = 'http://127.0.0.1:8188'
+        parsed = urllib.parse.urlparse(base)
+        host = str(parsed.hostname or '').strip().lower()
+        if parsed.scheme not in {'http', 'https'} or not host:
+            raise RuntimeError(f'ComfyUI endpoint is not a valid HTTP URL: {base}')
+        port = int(parsed.port or (443 if parsed.scheme == 'https' else 80))
+        return base, host, port
+
+    @staticmethod
+    def _comfyui_endpoint_ready(base: str, *, timeout: float = 2.0) -> bool:
+        """Return whether the local ComfyUI health endpoint responds."""
+        request = urllib.request.Request(
+            base.rstrip('/') + '/system_stats',
+            headers={'Accept': 'application/json'},
+            method='GET',
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=float(timeout)) as response:
+                return 200 <= int(getattr(response, 'status', 200) or 200) < 300
+        except (OSError, urllib.error.URLError, TimeoutError):
+            return False
+
+    def _comfyui_roots(self) -> tuple[Path, Path]:
+        """Resolve the runtime and ComfyUI roots from the machine manifest."""
+        saved: dict[str, Any] = {}
+        manifest_path = self.root / 'model_paths.json'
+        try:
+            payload = json.loads(manifest_path.read_text(encoding='utf-8'))
+            if isinstance(payload, dict):
+                saved = payload
+        except (OSError, json.JSONDecodeError):
+            saved = {}
+        runtime_root = Path(
+            str(saved.get('runtime_root', '') or os.environ.get('WAN2GP_ROOT', '') or (Path.home() / 'Documents' / 'Codex' / 'LTX-Drama'))
+        ).expanduser()
+        comfy_root = Path(
+            str(saved.get('comfyui_root', '') or os.environ.get('COMFYUI_ROOT', '') or (Path.home() / 'Documents' / 'Codex' / 'ComfyUI'))
+        ).expanduser()
+        return runtime_root, comfy_root
+
+    def ensure_comfyui(self, endpoint: str = "", *, timeout: float = 90.0) -> dict[str, Any]:
+        """Start local ComfyUI when an image job needs it.
+
+        Only loopback endpoints are eligible for automatic startup. The service
+        stays alive for later image work, while each heavy job still releases
+        cached weights through :meth:`_free_comfyui` before switching providers.
+        """
+        base, host, port = self._comfyui_endpoint(endpoint)
+        if self._comfyui_endpoint_ready(base):
+            return {'ready': True, 'started': False, 'endpoint': base, 'detail': f'ComfyUI is ready at {base}.'}
+        if host not in {'127.0.0.1', 'localhost', '::1'}:
+            raise RuntimeError(f'ComfyUI is offline at {base}; automatic startup is limited to the local computer.')
+
+        process = self._provider_processes.get(base)
+        if process is not None and process.poll() is not None:
+            self._provider_processes.pop(base, None)
+            process = None
+        started = process is None
+        runtime_root, comfy_root = self._comfyui_roots()
+        python = runtime_root / '.venv' / 'Scripts' / 'python.exe'
+        entrypoint = comfy_root / 'main.py'
+        if process is None:
+            missing = []
+            if not python.is_file():
+                missing.append(str(python))
+            if not entrypoint.is_file():
+                missing.append(str(entrypoint))
+            if missing:
+                raise RuntimeError('ComfyUI cannot start because required files are missing: ' + ', '.join(missing))
+            log_dir = comfy_root / 'logs'
+            log_dir.mkdir(parents=True, exist_ok=True)
+            stdout_path = log_dir / 'drama-studio-comfyui.out.log'
+            stderr_path = log_dir / 'drama-studio-comfyui.err.log'
+            creationflags = int(getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)) | int(getattr(subprocess, 'DETACHED_PROCESS', 0))
+            with stdout_path.open('a', encoding='utf-8') as stdout, stderr_path.open('a', encoding='utf-8') as stderr:
+                process = subprocess.Popen(
+                    [str(python), 'main.py', '--listen', host, '--port', str(port), '--disable-auto-launch'],
+                    cwd=str(comfy_root),
+                    stdout=stdout,
+                    stderr=stderr,
+                    creationflags=creationflags,
+                )
+            self._provider_processes[base] = process
+
+        deadline = time.monotonic() + max(1.0, float(timeout))
+        while time.monotonic() < deadline:
+            if self._comfyui_endpoint_ready(base, timeout=2.0):
+                detail = f'ComfyUI started at {base}.' if started else f'ComfyUI is ready at {base}.'
+                return {'ready': True, 'started': started, 'endpoint': base, 'detail': detail}
+            if process.poll() is not None:
+                break
+            time.sleep(1.0)
+        if started:
+            self._provider_processes.pop(base, None)
+        log_path = comfy_root / 'logs' / 'drama-studio-comfyui.err.log'
+        raise RuntimeError(f'ComfyUI did not become ready at {base} within {float(timeout):.0f}s. Inspect {log_path}.')
+
     def prepare_provider(
         self,
         role: str,
@@ -628,6 +732,9 @@ class Orchestrator:
                 current_model=current_model,
                 comfyui_endpoint=comfyui_endpoint,
             )
+            if role in {'image_generation', 'image_generation_quality', 'identity_consistency'}:
+                comfy_ready = self.ensure_comfyui(comfyui_endpoint or endpoint)
+                preparation.insert(0, comfy_ready['detail'])
             job = self._update_job(episode, job["id"], status="running", started_at=now_iso(), preparation=preparation, preflight=gate)
             restoration: list[str] = []
             try:

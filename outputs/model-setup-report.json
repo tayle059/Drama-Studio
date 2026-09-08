@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-09-08T19:23:22.199331+00:00",
+  "generated_at": "2026-09-08T20:17:43.634471+00:00",
   "disk": {
-    "free_bytes": 40233168896,
-    "free_gb": 37.47,
+    "free_bytes": 14338105344,
+    "free_gb": 13.35,
     "preserve_gb": 25,
-    "reserve_ok": true
+    "reserve_ok": false
   },
   "gpu": {
     "ready": true,
-    "detail": "NVIDIA GeForce RTX 5060 Laptop GPU, 8151, 6632, 610.47"
+    "detail": "NVIDIA GeForce RTX 5060 Laptop GPU, 8151, 6723, 610.47"
   },
   "runtime": {
     "python": "3.11.14",
@@ -69,7 +69,7 @@
       ],
       "installed": true,
       "managed_externally": false,
-      "size_bytes": 80993233230,
+      "size_bytes": 80997473956,
       "revision": "installed Wan2GP preset",
       "provider": "wan2gp",
       "health": {
@@ -103,9 +103,9 @@
         "runtime": "comfyui",
         "license": "OpenRAIL++",
         "enabled": true,
-        "ready": false,
-        "state": "offline",
-        "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
+        "ready": true,
+        "state": "ready",
+        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
         "endpoint": "http://127.0.0.1:8188",
         "loaded_models": []
       }
@@ -130,9 +130,9 @@
         "runtime": "comfyui",
         "license": "OpenRAIL++",
         "enabled": true,
-        "ready": false,
-        "state": "offline",
-        "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
+        "ready": true,
+        "state": "ready",
+        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
         "endpoint": "http://127.0.0.1:8188",
         "loaded_models": []
       }
@@ -156,9 +156,9 @@
         "runtime": "comfyui",
         "license": "OpenRAIL++",
         "enabled": true,
-        "ready": false,
-        "state": "offline",
-        "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
+        "ready": true,
+        "state": "ready",
+        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
         "endpoint": "http://127.0.0.1:8188",
         "loaded_models": []
       }
@@ -183,9 +183,9 @@
         "runtime": "comfyui",
         "license": "OpenRAIL++",
         "enabled": true,
-        "ready": false,
-        "state": "offline",
-        "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
+        "ready": true,
+        "state": "ready",
+        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
         "endpoint": "http://127.0.0.1:8188",
         "loaded_models": []
       }
@@ -320,9 +320,9 @@
       "runtime": "comfyui",
       "license": "OpenRAIL++",
       "enabled": true,
-      "ready": false,
-      "state": "offline",
-      "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
+      "ready": true,
+      "state": "ready",
+      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
       "endpoint": "http://127.0.0.1:8188",
       "loaded_models": []
     },
@@ -333,9 +333,9 @@
       "runtime": "comfyui",
       "license": "OpenRAIL++",
       "enabled": true,
-      "ready": false,
-      "state": "offline",
-      "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
+      "ready": true,
+      "state": "ready",
+      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
       "endpoint": "http://127.0.0.1:8188",
       "loaded_models": []
     },
@@ -346,9 +346,9 @@
       "runtime": "comfyui",
       "license": "OpenRAIL++",
       "enabled": true,
-      "ready": false,
-      "state": "offline",
-      "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
+      "ready": true,
+      "state": "ready",
+      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
       "endpoint": "http://127.0.0.1:8188",
       "loaded_models": []
     },
@@ -359,9 +359,9 @@
       "runtime": "comfyui",
       "license": "OpenRAIL++",
       "enabled": true,
-      "ready": false,
-      "state": "offline",
-      "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
+      "ready": true,
+      "state": "ready",
+      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
       "endpoint": "http://127.0.0.1:8188",
       "loaded_models": []
     },

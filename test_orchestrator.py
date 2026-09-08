@@ -1,4 +1,5 @@
 import json
+from collections import namedtuple
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,13 +8,25 @@ from unittest.mock import patch
 from orchestrator import Orchestrator, OrchestratorBusy, REGISTRY_PATH, license_metadata_check, recovery_recommendation
 
 
+DiskUsage = namedtuple('DiskUsage', 'total used free')
+
+
 class OrchestratorTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.orchestrator = Orchestrator(self.root, REGISTRY_PATH)
+        # Keep orchestration unit tests independent of the developer machine's
+        # current free space; the production preflight still enforces the
+        # registry's 25 GB reserve.
+        self.disk_usage = patch(
+            'orchestrator.shutil.disk_usage',
+            return_value=DiskUsage(100 * 1024**3, 50 * 1024**3, 50 * 1024**3),
+        )
+        self.disk_usage.start()
 
     def tearDown(self):
+        self.disk_usage.stop()
         self.temp.cleanup()
 
     def test_registry_license_gate_and_recovery_recommendations(self):
@@ -90,6 +103,69 @@ class OrchestratorTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIn('released cached models', detail)
         self.assertEqual(request.call_args.args[0].full_url, 'http://custom-comfy:8188/free')
+
+    def test_ensure_comfyui_starts_the_saved_local_runtime(self):
+        runtime_root = self.root / 'runtime'
+        comfy_root = self.root / 'comfy'
+        python = runtime_root / '.venv' / 'Scripts' / 'python.exe'
+        entrypoint = comfy_root / 'main.py'
+        python.parent.mkdir(parents=True, exist_ok=True)
+        comfy_root.mkdir(parents=True, exist_ok=True)
+        python.write_bytes(b'python')
+        entrypoint.write_text('# test entrypoint\n', encoding='utf-8')
+        (self.root / 'model_paths.json').write_text(json.dumps({
+            'runtime_root': str(runtime_root),
+            'comfyui_root': str(comfy_root),
+        }), encoding='utf-8')
+
+        class FakeProcess:
+            def poll(self):
+                return None
+
+        with patch.object(self.orchestrator, '_comfyui_endpoint_ready', side_effect=[False, True]) as ready, \
+                patch('orchestrator.subprocess.Popen', return_value=FakeProcess()) as popen, \
+                patch('orchestrator.time.sleep'):
+            result = self.orchestrator.ensure_comfyui('http://127.0.0.1:8188', timeout=5)
+
+        self.assertTrue(result['ready'])
+        self.assertTrue(result['started'])
+        self.assertIn('started at http://127.0.0.1:8188', result['detail'])
+        self.assertEqual(ready.call_count, 2)
+        command = popen.call_args.args[0]
+        self.assertEqual(command[:2], [str(python), 'main.py'])
+        self.assertIn('--disable-auto-launch', command)
+        self.assertEqual(popen.call_args.kwargs['cwd'], str(comfy_root))
+
+    def test_ensure_comfyui_refuses_automatic_remote_startup(self):
+        with patch.object(self.orchestrator, '_comfyui_endpoint_ready', return_value=False), \
+                patch('orchestrator.subprocess.Popen') as popen:
+            with self.assertRaisesRegex(RuntimeError, 'limited to the local computer'):
+                self.orchestrator.ensure_comfyui('http://example.invalid:8188', timeout=1)
+        popen.assert_not_called()
+
+    def test_image_job_persists_comfyui_startup_note(self):
+        with patch.object(self.orchestrator, 'prepare_provider', return_value=[]), \
+                patch.object(
+                    self.orchestrator,
+                    'ensure_comfyui',
+                    return_value={
+                        'ready': True,
+                        'started': True,
+                        'endpoint': 'http://127.0.0.1:8188',
+                        'detail': 'ComfyUI started at http://127.0.0.1:8188.',
+                    },
+                ) as ensure:
+            with self.orchestrator.job(
+                self.root / 'episode',
+                role='image_generation',
+                model_id='image-sdxl-1.0',
+                kind='storyboard_generation',
+            ) as job:
+                self.assertEqual(job['status'], 'running')
+
+        ensure.assert_called_once_with('')
+        saved = json.loads((self.root / 'episode' / 'jobs' / f"{job['id']}.json").read_text(encoding='utf-8'))
+        self.assertIn('ComfyUI started at http://127.0.0.1:8188.', saved['preparation'])
 
     def test_video_provider_uses_explicit_comfyui_endpoint_when_lmstudio_is_also_configured(self):
         with patch.object(self.orchestrator, '_free_comfyui', return_value=(True, 'ComfyUI released cached models.')) as free, \
