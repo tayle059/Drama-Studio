@@ -62,9 +62,9 @@ $manifest = [ordered]@{
     height = 448
     fps = 24
     has_audio = $hasAudio
-    source_videos = @($pilotVideos | Select-Object -First 3 -ExpandProperty FullName)
-    dialogue_segments = @($dialogue.GetEnumerator() | Sort-Object Key | ForEach-Object { [ordered]@{segment = $_.Key; source = $_.Value} })
-    final_video = $final
+    source_videos = @($pilotVideos | Select-Object -First 3 | ForEach-Object { $_.FullName.Substring($projectRoot.Length + 1).Replace('\', '/') })
+    dialogue_segments = @($dialogue.GetEnumerator() | Sort-Object Key | ForEach-Object { [ordered]@{segment = $_.Key; source = $_.Value.Substring($projectRoot.Length + 1).Replace('\', '/')} })
+    final_video = $final.Substring($projectRoot.Length + 1).Replace('\', '/')
     note = "Assembly-only smoke test from verified local pilot takes. It does not claim new LTX generation."
 }
 $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $outputPath "manifest.json") -Encoding utf8
