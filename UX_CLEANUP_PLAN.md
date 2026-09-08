@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.18 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.20 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -419,6 +419,10 @@ The Create information-architecture slice is also implemented:
   Story & screenplay, Coverage & direction, World continuity, and Production &
   delivery. Only the selected inspector is shown unless the user explicitly
   chooses to show all advanced tools.
+- The Create inspector is now an actual hidden Gradio container, so its child
+  editors and tables do not add visual height or compete with the guided path
+  before the user opens Advanced tools. The existing stage-focus CSS remains a
+  second layer for filtering the inspector after it is opened.
 
 The Review and Export simplification slice is now implemented:
 

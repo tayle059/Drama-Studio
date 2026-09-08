@@ -1,4 +1,4 @@
-# Drama Studio 0.99.19
+# Drama Studio 0.99.20
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.19 continues the guided-workflow redesign. Home now shows one
+Version 0.99.20 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -25,9 +25,9 @@ default path while their existing implementations remain available for the
 advanced workflow migration.
 
 Create also includes a compact story-package preview. The manual screenplay
-editor, data tables, queue controls, and individual passes stay hidden until
-you select **Show advanced tools**, so the guided path remains readable without
-removing the existing production controls.
+editor, data tables, queue controls, and individual passes stay inside a real
+collapsed advanced inspector until you select **Show advanced tools**, so the
+guided path remains readable without removing the existing production controls.
 
 Characters follows the same pattern: the approval card and identity editor are
 always visible, while cast extraction, ComfyUI reference generation, and the

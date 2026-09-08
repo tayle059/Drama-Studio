@@ -2775,6 +2775,17 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('.advanced-create-coverage', story)
         self.assertEqual(app.advanced_create_focus_style(True, 'None'), '')
 
+    def test_advanced_create_visibility_keeps_inspector_closed_by_default(self):
+        style, panel = app.advanced_create_tools_visibility(False, 'None')
+        self.assertIn('advanced-create-story', style)
+        self.assertFalse(panel.visible)
+        style, panel = app.advanced_create_tools_visibility(False, 'Story & screenplay')
+        self.assertTrue(panel.visible)
+        self.assertIn('advanced-create-coverage', style)
+        style, panel = app.advanced_create_tools_visibility(True, 'None')
+        self.assertEqual(style, '')
+        self.assertTrue(panel.visible)
+
     def test_advanced_character_tools_are_hidden_until_explicitly_opened(self):
         self.assertIn('advanced-character-panel', app.advanced_character_tools_style(False))
         self.assertIn('display:none', app.advanced_character_tools_style(False))

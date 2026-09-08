@@ -1015,6 +1015,13 @@ def advanced_create_focus_style(show_all=False, focus='None'):
     return '<style>' + ','.join(selectors) + '{display:none!important}</style>'
 
 
+def advanced_create_tools_visibility(show_all=False, focus='None'):
+    """Keep the advanced Create inspector closed until the user asks for it."""
+    selected = str(focus or '').strip()
+    opened = bool(show_all) or selected not in ('', 'None')
+    return advanced_create_focus_style(show_all, focus), gr.Column(visible=opened)
+
+
 def advanced_character_tools_style(show=False):
     """Hide optional character-generation labs until they are requested."""
     if show:
@@ -9014,133 +9021,134 @@ def build_ui():
                 advanced_tools_toggle = gr.Checkbox(label='Show all advanced tools', value=False, info='Open every technical Create inspector at once. For a smaller view, choose one Advanced focus below.')
                 advanced_create_focus = gr.Dropdown(list(ADVANCED_CREATE_FOCUSES), value='None', label='Advanced focus', info='Open one stage-specific inspector without exposing the rest of Create.')
                 advanced_tools_style = gr.HTML(value=advanced_create_focus_style(False, 'None'))
-                gr.Markdown('### Story & screenplay\nPaste or write a screenplay below. Save it to parse scene headings and dialogue into reviewable scene cards, then create draft coverage from those cards. Video generation starts only when you run the supervised production action or generate a selected shot in Review.', elem_classes=['advanced-create-panel', 'advanced-create-story'])
-                screenplay_text = gr.Textbox(label='Episode screenplay', placeholder='INT. APARTMENT KITCHEN - NIGHT\n\nMARA\nI never sent that letter.\n\nELI watches the envelope.', lines=14, elem_classes=['advanced-create-panel', 'advanced-create-story'])
-                with gr.Row(elem_classes=['advanced-create-panel', 'advanced-create-story']):
-                    save_screenplay_button = gr.Button('Save & parse screenplay', variant='primary')
-                    ai_screenplay_button = gr.Button('Draft screenplay with local AI', visible=False)
-                    ai_expand_screenplay_button = gr.Button('Expand plan into screenplay', visible=False)
-                    draft_screenplay_queue_button = gr.Button('Create draft shots from screenplay', visible=False)
-                    screenplay_status = gr.Textbox(label='Screenplay status', interactive=False, scale=2)
-                screenplay_scene_table = gr.Dataframe(headers=['Order', 'Scene heading', 'Location', 'Characters', 'Dialogue'], interactive=False, type='array', label='Parsed scene cards', elem_classes=['advanced-create-panel', 'advanced-create-story'])
-                with gr.Row(visible=False, elem_classes=['advanced-create-panel', 'advanced-create-coverage']):
-                    coverage_scene = gr.Dropdown(choices=[], label='Scene for AI coverage', info='Choose a saved scene, then generate a tailored coverage package for it.', scale=3)
-                    ai_coverage_button = gr.Button('Generate AI scene coverage', scale=1)
-                with gr.Accordion('World continuity · visual bible', open=False, elem_classes=['advanced-create-panel', 'advanced-create-world']):
-                    gr.Markdown('Keep the visual identity stable across short takes. These notes are saved with the episode and added to every shot preset; leave a field empty when it should remain flexible.')
-                    with gr.Row():
-                        bible_tone = gr.Textbox(label='Tone and genre', placeholder='Grounded family drama; intimate, restrained performances', lines=2, scale=1)
-                        bible_palette = gr.Textbox(label='Palette and production design', placeholder='Warm amber practicals, faded teal shadows, lived-in interiors', lines=2, scale=1)
-                    with gr.Row():
-                        bible_camera = gr.Textbox(label='Camera language', placeholder='Patient locked frames, gentle push-ins at emotional turns, natural lenses', lines=2, scale=1)
-                        bible_continuity = gr.Textbox(label='Continuity rules', placeholder='Mara keeps the green sweater; the envelope stays unopened until beat 8', lines=2, scale=1)
-                    with gr.Row():
-                        save_bible_button = gr.Button('Save visual bible', variant='primary')
-                        bible_status = gr.Textbox(label='Visual bible status', interactive=False, scale=3)
-                with gr.Accordion('World continuity · locations and props', open=False, elem_classes=['advanced-create-panel', 'advanced-create-world']):
-                    gr.Markdown('Save reusable places and story objects once, then assign them to shots. Their descriptions and continuity notes are carried into LTX presets, storyboard stills, and the delivery manifest.')
-                    with gr.Row():
-                        continuity_kind = gr.Dropdown(list(CONTINUITY_KINDS), value='Location', label='Asset type', scale=1)
-                        continuity_selected = gr.Dropdown(choices=[], label='Edit saved asset', info='Clear this to create a new location or prop.', scale=2)
-                        continuity_refresh_button = gr.Button('Refresh library', scale=1, visible=False)
-                    with gr.Row():
-                        continuity_name = gr.Textbox(label='Name', placeholder='Mara’s apartment kitchen', scale=1)
-                        continuity_description = gr.Textbox(label='Description', placeholder='Narrow galley kitchen, amber practicals, worn oak table.', lines=2, scale=2)
-                    continuity_notes = gr.Textbox(label='Continuity notes', placeholder='The green mug stays on frame right; the envelope remains unopened.', lines=2)
-                    continuity_upload = gr.File(label='Reference images', file_types=['.png', '.jpg', '.jpeg', '.webp'], type='filepath', file_count='multiple')
-                    with gr.Row():
-                        continuity_save_button = gr.Button('Save continuity asset', variant='primary')
-                        continuity_status = gr.Textbox(label='Continuity library status', value='No continuity asset selected.', interactive=False, scale=3)
-                    continuity_gallery = gr.Gallery(label='Asset reference board', columns=4, height=180, object_fit='cover', interactive=False)
-                    continuity_table = gr.Dataframe(headers=['Type', 'ID', 'Name', 'Description', 'Refs', 'Updated'], value=[], interactive=False, type='array', label='Saved continuity assets')
-                    with gr.Accordion('Apply a continuity package to an entire scene', open=False):
-                        gr.Markdown('Use this for recurring locations or props. Every matching shot is re-queued, and previous rendered takes remain available in history.')
+                with gr.Column(visible=False) as create_advanced_column:
+                    gr.Markdown('### Story & screenplay\nPaste or write a screenplay below. Save it to parse scene headings and dialogue into reviewable scene cards, then create draft coverage from those cards. Video generation starts only when you run the supervised production action or generate a selected shot in Review.', elem_classes=['advanced-create-panel', 'advanced-create-story'])
+                    screenplay_text = gr.Textbox(label='Episode screenplay', placeholder='INT. APARTMENT KITCHEN - NIGHT\n\nMARA\nI never sent that letter.\n\nELI watches the envelope.', lines=14, elem_classes=['advanced-create-panel', 'advanced-create-story'])
+                    with gr.Row(elem_classes=['advanced-create-panel', 'advanced-create-story']):
+                        save_screenplay_button = gr.Button('Save & parse screenplay', variant='primary')
+                        ai_screenplay_button = gr.Button('Draft screenplay with local AI', visible=False)
+                        ai_expand_screenplay_button = gr.Button('Expand plan into screenplay', visible=False)
+                        draft_screenplay_queue_button = gr.Button('Create draft shots from screenplay', visible=False)
+                        screenplay_status = gr.Textbox(label='Screenplay status', interactive=False, scale=2)
+                    screenplay_scene_table = gr.Dataframe(headers=['Order', 'Scene heading', 'Location', 'Characters', 'Dialogue'], interactive=False, type='array', label='Parsed scene cards', elem_classes=['advanced-create-panel', 'advanced-create-story'])
+                    with gr.Row(visible=False, elem_classes=['advanced-create-panel', 'advanced-create-coverage']):
+                        coverage_scene = gr.Dropdown(choices=[], label='Scene for AI coverage', info='Choose a saved scene, then generate a tailored coverage package for it.', scale=3)
+                        ai_coverage_button = gr.Button('Generate AI scene coverage', scale=1)
+                    with gr.Accordion('World continuity · visual bible', open=False, elem_classes=['advanced-create-panel', 'advanced-create-world']):
+                        gr.Markdown('Keep the visual identity stable across short takes. These notes are saved with the episode and added to every shot preset; leave a field empty when it should remain flexible.')
                         with gr.Row():
-                            scene_continuity_scene = gr.Dropdown(choices=[], label='Scene', scale=2)
-                            scene_continuity_location = gr.Dropdown(choices=[], label='Location asset', scale=1)
-                            scene_continuity_props = gr.Dropdown(choices=[], label='Prop assets', multiselect=True, scale=1)
-                            scene_continuity_apply_button = gr.Button('Apply to scene', variant='secondary', scale=1)
-                        scene_continuity_status = gr.Textbox(label='Scene continuity pass', value='Choose a scene to review its continuity package.', interactive=False)
-                        scene_continuity_table = gr.Dataframe(headers=['Scene', 'Shots', 'In cut', 'Location', 'Props', 'State'], value=[], interactive=False, type='array', label='Scene continuity board')
-                with gr.Row(visible=False):
-                    lmstudio_endpoint = gr.Textbox(label='Local LM Studio endpoint', value='http://127.0.0.1:1234', info='Optional local text-model server. Nothing is sent to the internet.', scale=3)
-                    lmstudio_model = gr.Dropdown(choices=[], label='Local AI model', info='Test the endpoint to discover loaded models, then save the selected id.', allow_custom_value=True, scale=2)
-                    lmstudio_test_button = gr.Button('Test local AI', scale=1)
-                    save_ai_button = gr.Button('Save AI settings', scale=1)
-                    ai_plan_button = gr.Button('Draft beats with local AI')
-                    ai_queue_button = gr.Button('Draft queued shots with local AI')
-                lmstudio_status = gr.Textbox(label='Local AI status', value='Test the endpoint before asking the text model to draft.', interactive=False, visible=False)
-                with gr.Row(visible=False):
-                    ai_coverage_preflight_button = gr.Button('Preflight AI coverage', scale=1)
-                    ai_coverage_all_button = gr.Button('Generate AI coverage pass', variant='secondary', scale=2)
-                    ai_coverage_pause_button = gr.Button('Pause coverage')
-                    ai_coverage_resume_button = gr.Button('Resume coverage')
-                    ai_coverage_cancel_button = gr.Button('Stop coverage', variant='stop')
-                ai_coverage_batch_status = gr.Textbox(label='AI scene coverage pass', value='Preflight the screenplay before generating tailored coverage.', interactive=False, visible=False)
-                ai_coverage_preflight_table = gr.Dataframe(headers=['Scene', 'Scene id', 'Result', 'Details'], interactive=False, type='array', label='AI scene coverage readiness', visible=False)
-                with gr.Accordion('Coverage & direction · AI shot pass', open=False, elem_classes=['advanced-create-panel', 'advanced-create-coverage']):
-                    gr.Markdown('Draft filmable action, dialogue, camera direction, and continuity notes for a long queue one shot at a time. Existing AI direction is skipped by default. Each result is saved before the next call so a paused or stopped pass can resume safely.')
-                    with gr.Row():
-                        ai_draft_scope = gr.Dropdown(list(AI_DRAFT_SCOPES), value=AI_DRAFT_SCOPES[0], label='Direction scope', info='Missing AI direction is the safe default; All draft shots refresh every draft placeholder.', scale=3)
-                        ai_draft_preflight_button = gr.Button('Preflight shot direction', scale=1)
-                        ai_draft_all_button = gr.Button('Run shot direction pass', variant='secondary', scale=1)
-                        ai_draft_pause_button = gr.Button('Pause')
-                        ai_draft_resume_button = gr.Button('Resume')
-                        ai_draft_cancel_button = gr.Button('Stop', variant='stop')
-                    ai_draft_batch_status = gr.Textbox(label='AI shot direction pass', value='Run preflight before drafting a long queue.', interactive=False)
-                    ai_draft_preflight_table = gr.Dataframe(headers=AI_DRAFT_HEADERS, interactive=False, type='array', label='AI shot direction readiness')
-                queue_coverage = gr.Dropdown(list(QUEUE_COVERAGE.keys()), value='Scaffold · 3 shots per beat', label='Queue coverage', info='Scaffold is a reviewable starter. Target coverage creates enough five-second placeholders to approximate each beat length.', visible=False, elem_classes=['advanced-create-panel', 'advanced-create-coverage'])
-                blueprint_hint = gr.Markdown('Build episode plan uses the local writer for the narrative, cast, visual direction, and scene-aware shot coverage. It does not start image, voice, or video generation.', elem_classes=['advanced-create-panel', 'advanced-create-coverage'])
-                with gr.Row(visible=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
-                    batch_scope = gr.Dropdown(list(BATCH_SCOPES), value=BATCH_SCOPES[0], label='Batch scope', info='Choose all unfinished shots, only unrendered shots, only errors, or only shots included in the cut.', scale=2)
-                    batch_scene = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Batch scene', info='Limit preflight and rendering to one scene without changing the episode cut.', scale=2)
-                with gr.Row(visible=False):
-                    plan_button = gr.Button('Create / refresh story plan', variant='primary')
-                    draft_queue_button = gr.Button('Draft shot queue from beats')
-                    queue_preflight_button = gr.Button('Preflight entire queue')
-                    render_next_button = gr.Button('Generate next queued shot')
-                    render_all_button = gr.Button('Generate all queued shots')
-                    pause_queue_button = gr.Button('Pause after current shot')
-                    resume_queue_button = gr.Button('Resume batch')
-                    cancel_queue_button = gr.Button('Stop batch after current shot', variant='stop')
-                    recover_button = gr.Button('Recover interrupted renders')
-                with gr.Accordion('Production · dialogue audio', open=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
-                    gr.Markdown('Generate saved Qwen3-TTS dialogue tracks for an episode in cut order. Existing line audio is skipped, every line is persisted as its own orchestrated job, and a stopped or interrupted pass can resume with **Missing line audio only**. Pause waits at the next line boundary; Stop finishes the active line.')
-                    with gr.Row():
-                        dialogue_audio_scope = gr.Dropdown(list(DIALOGUE_AUDIO_SCOPES), value=DIALOGUE_AUDIO_SCOPES[0], label='Dialogue scope', info='Choose all dialogue shots, only missing tracks, or only dialogue included in the cut.', scale=3)
-                        dialogue_audio_preflight_button = gr.Button('Preflight dialogue audio', scale=1)
-                        generate_dialogue_audio_button = gr.Button('Generate dialogue audio', variant='secondary', scale=1)
-                        pause_dialogue_audio_button = gr.Button('Pause audio pass')
-                        resume_dialogue_audio_button = gr.Button('Resume audio pass')
-                        cancel_dialogue_audio_button = gr.Button('Stop audio pass', variant='stop', scale=1)
-                    dialogue_audio_batch_status = gr.Textbox(label='Dialogue audio pass', value='Run preflight before generating a supervised voice pass.', interactive=False)
-                    dialogue_audio_preflight_table = gr.Dataframe(headers=['Shot', 'Speaker', 'Audio', 'Result', 'Details'], interactive=False, type='array', label='Dialogue audio readiness')
-                with gr.Accordion('Production · storyboard stills', open=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
-                    gr.Markdown('Generate planning stills for a scene or an entire cut before spending video time. The pass runs locally through ComfyUI in shot order, records each seed and provider job, and can be paused or resumed between stills.')
-                    with gr.Row():
-                        storyboard_scope = gr.Dropdown(list(STORYBOARD_SCOPES), value=STORYBOARD_SCOPES[0], label='Storyboard scope', info='Missing stills is the safest first pass; All active shots regenerates the selected planning board.', scale=3)
-                        storyboard_preflight_button = gr.Button('Preflight storyboard pass', scale=1)
-                        generate_storyboards_button = gr.Button('Generate storyboard pass', variant='secondary', scale=1)
-                        storyboard_pause_button = gr.Button('Pause')
-                        storyboard_resume_button = gr.Button('Resume')
-                        storyboard_cancel_button = gr.Button('Stop', variant='stop')
-                    storyboard_batch_status = gr.Textbox(label='Storyboard pass', value='Run storyboard preflight before generating a planning pass.', interactive=False)
-                    storyboard_preflight_table = gr.Dataframe(headers=['Shot', 'State', 'Result', 'Details'], interactive=False, type='array', label='Storyboard readiness')
-                with gr.Row(visible=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
-                    queue_shot = gr.Dropdown(choices=[], label='Queued shot to inspect', info='Pick a shot, open it, then switch to Review for detailed direction and takes.')
-                    load_queue_button = gr.Button('Open in Review')
-                story_plan_preview = gr.Markdown('Choose an episode to begin.', elem_classes=['advanced-create-panel', 'advanced-create-story'])
-                beat_table = gr.Dataframe(headers=['Order', 'Beat', 'Summary', 'Minutes', 'State'], interactive=True, type='array', label='Editable story beats', elem_classes=['advanced-create-panel', 'advanced-create-story'])
-                save_beats_button = gr.Button('Save beat edits', visible=False)
-                queue_table = gr.Dataframe(headers=['Order', 'Beat', 'Shot', 'Type', 'State', 'Seconds', 'Dialogue'], interactive=False, label='Render queue', elem_classes=['advanced-create-panel', 'advanced-create-coverage'])
-                queue_preflight_status = gr.Textbox(label='Queue preflight', value='Run a whole-queue check before starting a batch.', interactive=False, visible=False)
-                queue_preflight_table = gr.Dataframe(headers=['Shot', 'State', 'Result', 'Details'], interactive=False, type='array', label='Batch readiness', visible=False)
-                batch_history_status = gr.Textbox(label='Batch history', value='No batch runs recorded for this episode.', interactive=False, visible=False)
-                batch_history_table = gr.Dataframe(headers=['Run', 'Status', 'Shots', 'Started', 'Finished', 'Scope', 'Details'], interactive=False, type='array', label='Recent batch runs', visible=False)
-                continuity_output = gr.Markdown('Run a continuity check before rendering.', visible=False)
-                with gr.Row(visible=False):
-                    check_continuity_button = gr.Button('Run continuity check')
-                    ai_continuity_button = gr.Button('AI continuity review')
+                            bible_tone = gr.Textbox(label='Tone and genre', placeholder='Grounded family drama; intimate, restrained performances', lines=2, scale=1)
+                            bible_palette = gr.Textbox(label='Palette and production design', placeholder='Warm amber practicals, faded teal shadows, lived-in interiors', lines=2, scale=1)
+                        with gr.Row():
+                            bible_camera = gr.Textbox(label='Camera language', placeholder='Patient locked frames, gentle push-ins at emotional turns, natural lenses', lines=2, scale=1)
+                            bible_continuity = gr.Textbox(label='Continuity rules', placeholder='Mara keeps the green sweater; the envelope stays unopened until beat 8', lines=2, scale=1)
+                        with gr.Row():
+                            save_bible_button = gr.Button('Save visual bible', variant='primary')
+                            bible_status = gr.Textbox(label='Visual bible status', interactive=False, scale=3)
+                    with gr.Accordion('World continuity · locations and props', open=False, elem_classes=['advanced-create-panel', 'advanced-create-world']):
+                        gr.Markdown('Save reusable places and story objects once, then assign them to shots. Their descriptions and continuity notes are carried into LTX presets, storyboard stills, and the delivery manifest.')
+                        with gr.Row():
+                            continuity_kind = gr.Dropdown(list(CONTINUITY_KINDS), value='Location', label='Asset type', scale=1)
+                            continuity_selected = gr.Dropdown(choices=[], label='Edit saved asset', info='Clear this to create a new location or prop.', scale=2)
+                            continuity_refresh_button = gr.Button('Refresh library', scale=1, visible=False)
+                        with gr.Row():
+                            continuity_name = gr.Textbox(label='Name', placeholder='Mara’s apartment kitchen', scale=1)
+                            continuity_description = gr.Textbox(label='Description', placeholder='Narrow galley kitchen, amber practicals, worn oak table.', lines=2, scale=2)
+                        continuity_notes = gr.Textbox(label='Continuity notes', placeholder='The green mug stays on frame right; the envelope remains unopened.', lines=2)
+                        continuity_upload = gr.File(label='Reference images', file_types=['.png', '.jpg', '.jpeg', '.webp'], type='filepath', file_count='multiple')
+                        with gr.Row():
+                            continuity_save_button = gr.Button('Save continuity asset', variant='primary')
+                            continuity_status = gr.Textbox(label='Continuity library status', value='No continuity asset selected.', interactive=False, scale=3)
+                        continuity_gallery = gr.Gallery(label='Asset reference board', columns=4, height=180, object_fit='cover', interactive=False)
+                        continuity_table = gr.Dataframe(headers=['Type', 'ID', 'Name', 'Description', 'Refs', 'Updated'], value=[], interactive=False, type='array', label='Saved continuity assets')
+                        with gr.Accordion('Apply a continuity package to an entire scene', open=False):
+                            gr.Markdown('Use this for recurring locations or props. Every matching shot is re-queued, and previous rendered takes remain available in history.')
+                            with gr.Row():
+                                scene_continuity_scene = gr.Dropdown(choices=[], label='Scene', scale=2)
+                                scene_continuity_location = gr.Dropdown(choices=[], label='Location asset', scale=1)
+                                scene_continuity_props = gr.Dropdown(choices=[], label='Prop assets', multiselect=True, scale=1)
+                                scene_continuity_apply_button = gr.Button('Apply to scene', variant='secondary', scale=1)
+                            scene_continuity_status = gr.Textbox(label='Scene continuity pass', value='Choose a scene to review its continuity package.', interactive=False)
+                            scene_continuity_table = gr.Dataframe(headers=['Scene', 'Shots', 'In cut', 'Location', 'Props', 'State'], value=[], interactive=False, type='array', label='Scene continuity board')
+                    with gr.Row(visible=False):
+                        lmstudio_endpoint = gr.Textbox(label='Local LM Studio endpoint', value='http://127.0.0.1:1234', info='Optional local text-model server. Nothing is sent to the internet.', scale=3)
+                        lmstudio_model = gr.Dropdown(choices=[], label='Local AI model', info='Test the endpoint to discover loaded models, then save the selected id.', allow_custom_value=True, scale=2)
+                        lmstudio_test_button = gr.Button('Test local AI', scale=1)
+                        save_ai_button = gr.Button('Save AI settings', scale=1)
+                        ai_plan_button = gr.Button('Draft beats with local AI')
+                        ai_queue_button = gr.Button('Draft queued shots with local AI')
+                    lmstudio_status = gr.Textbox(label='Local AI status', value='Test the endpoint before asking the text model to draft.', interactive=False, visible=False)
+                    with gr.Row(visible=False):
+                        ai_coverage_preflight_button = gr.Button('Preflight AI coverage', scale=1)
+                        ai_coverage_all_button = gr.Button('Generate AI coverage pass', variant='secondary', scale=2)
+                        ai_coverage_pause_button = gr.Button('Pause coverage')
+                        ai_coverage_resume_button = gr.Button('Resume coverage')
+                        ai_coverage_cancel_button = gr.Button('Stop coverage', variant='stop')
+                    ai_coverage_batch_status = gr.Textbox(label='AI scene coverage pass', value='Preflight the screenplay before generating tailored coverage.', interactive=False, visible=False)
+                    ai_coverage_preflight_table = gr.Dataframe(headers=['Scene', 'Scene id', 'Result', 'Details'], interactive=False, type='array', label='AI scene coverage readiness', visible=False)
+                    with gr.Accordion('Coverage & direction · AI shot pass', open=False, elem_classes=['advanced-create-panel', 'advanced-create-coverage']):
+                        gr.Markdown('Draft filmable action, dialogue, camera direction, and continuity notes for a long queue one shot at a time. Existing AI direction is skipped by default. Each result is saved before the next call so a paused or stopped pass can resume safely.')
+                        with gr.Row():
+                            ai_draft_scope = gr.Dropdown(list(AI_DRAFT_SCOPES), value=AI_DRAFT_SCOPES[0], label='Direction scope', info='Missing AI direction is the safe default; All draft shots refresh every draft placeholder.', scale=3)
+                            ai_draft_preflight_button = gr.Button('Preflight shot direction', scale=1)
+                            ai_draft_all_button = gr.Button('Run shot direction pass', variant='secondary', scale=1)
+                            ai_draft_pause_button = gr.Button('Pause')
+                            ai_draft_resume_button = gr.Button('Resume')
+                            ai_draft_cancel_button = gr.Button('Stop', variant='stop')
+                        ai_draft_batch_status = gr.Textbox(label='AI shot direction pass', value='Run preflight before drafting a long queue.', interactive=False)
+                        ai_draft_preflight_table = gr.Dataframe(headers=AI_DRAFT_HEADERS, interactive=False, type='array', label='AI shot direction readiness')
+                    queue_coverage = gr.Dropdown(list(QUEUE_COVERAGE.keys()), value='Scaffold · 3 shots per beat', label='Queue coverage', info='Scaffold is a reviewable starter. Target coverage creates enough five-second placeholders to approximate each beat length.', visible=False, elem_classes=['advanced-create-panel', 'advanced-create-coverage'])
+                    blueprint_hint = gr.Markdown('Build episode plan uses the local writer for the narrative, cast, visual direction, and scene-aware shot coverage. It does not start image, voice, or video generation.', elem_classes=['advanced-create-panel', 'advanced-create-coverage'])
+                    with gr.Row(visible=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
+                        batch_scope = gr.Dropdown(list(BATCH_SCOPES), value=BATCH_SCOPES[0], label='Batch scope', info='Choose all unfinished shots, only unrendered shots, only errors, or only shots included in the cut.', scale=2)
+                        batch_scene = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Batch scene', info='Limit preflight and rendering to one scene without changing the episode cut.', scale=2)
+                    with gr.Row(visible=False):
+                        plan_button = gr.Button('Create / refresh story plan', variant='primary')
+                        draft_queue_button = gr.Button('Draft shot queue from beats')
+                        queue_preflight_button = gr.Button('Preflight entire queue')
+                        render_next_button = gr.Button('Generate next queued shot')
+                        render_all_button = gr.Button('Generate all queued shots')
+                        pause_queue_button = gr.Button('Pause after current shot')
+                        resume_queue_button = gr.Button('Resume batch')
+                        cancel_queue_button = gr.Button('Stop batch after current shot', variant='stop')
+                        recover_button = gr.Button('Recover interrupted renders')
+                    with gr.Accordion('Production · dialogue audio', open=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
+                        gr.Markdown('Generate saved Qwen3-TTS dialogue tracks for an episode in cut order. Existing line audio is skipped, every line is persisted as its own orchestrated job, and a stopped or interrupted pass can resume with **Missing line audio only**. Pause waits at the next line boundary; Stop finishes the active line.')
+                        with gr.Row():
+                            dialogue_audio_scope = gr.Dropdown(list(DIALOGUE_AUDIO_SCOPES), value=DIALOGUE_AUDIO_SCOPES[0], label='Dialogue scope', info='Choose all dialogue shots, only missing tracks, or only dialogue included in the cut.', scale=3)
+                            dialogue_audio_preflight_button = gr.Button('Preflight dialogue audio', scale=1)
+                            generate_dialogue_audio_button = gr.Button('Generate dialogue audio', variant='secondary', scale=1)
+                            pause_dialogue_audio_button = gr.Button('Pause audio pass')
+                            resume_dialogue_audio_button = gr.Button('Resume audio pass')
+                            cancel_dialogue_audio_button = gr.Button('Stop audio pass', variant='stop', scale=1)
+                        dialogue_audio_batch_status = gr.Textbox(label='Dialogue audio pass', value='Run preflight before generating a supervised voice pass.', interactive=False)
+                        dialogue_audio_preflight_table = gr.Dataframe(headers=['Shot', 'Speaker', 'Audio', 'Result', 'Details'], interactive=False, type='array', label='Dialogue audio readiness')
+                    with gr.Accordion('Production · storyboard stills', open=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
+                        gr.Markdown('Generate planning stills for a scene or an entire cut before spending video time. The pass runs locally through ComfyUI in shot order, records each seed and provider job, and can be paused or resumed between stills.')
+                        with gr.Row():
+                            storyboard_scope = gr.Dropdown(list(STORYBOARD_SCOPES), value=STORYBOARD_SCOPES[0], label='Storyboard scope', info='Missing stills is the safest first pass; All active shots regenerates the selected planning board.', scale=3)
+                            storyboard_preflight_button = gr.Button('Preflight storyboard pass', scale=1)
+                            generate_storyboards_button = gr.Button('Generate storyboard pass', variant='secondary', scale=1)
+                            storyboard_pause_button = gr.Button('Pause')
+                            storyboard_resume_button = gr.Button('Resume')
+                            storyboard_cancel_button = gr.Button('Stop', variant='stop')
+                        storyboard_batch_status = gr.Textbox(label='Storyboard pass', value='Run storyboard preflight before generating a planning pass.', interactive=False)
+                        storyboard_preflight_table = gr.Dataframe(headers=['Shot', 'State', 'Result', 'Details'], interactive=False, type='array', label='Storyboard readiness')
+                    with gr.Row(visible=False, elem_classes=['advanced-create-panel', 'advanced-create-production']):
+                        queue_shot = gr.Dropdown(choices=[], label='Queued shot to inspect', info='Pick a shot, open it, then switch to Review for detailed direction and takes.')
+                        load_queue_button = gr.Button('Open in Review')
+                    story_plan_preview = gr.Markdown('Choose an episode to begin.', elem_classes=['advanced-create-panel', 'advanced-create-story'])
+                    beat_table = gr.Dataframe(headers=['Order', 'Beat', 'Summary', 'Minutes', 'State'], interactive=True, type='array', label='Editable story beats', elem_classes=['advanced-create-panel', 'advanced-create-story'])
+                    save_beats_button = gr.Button('Save beat edits', visible=False)
+                    queue_table = gr.Dataframe(headers=['Order', 'Beat', 'Shot', 'Type', 'State', 'Seconds', 'Dialogue'], interactive=False, label='Render queue', elem_classes=['advanced-create-panel', 'advanced-create-coverage'])
+                    queue_preflight_status = gr.Textbox(label='Queue preflight', value='Run a whole-queue check before starting a batch.', interactive=False, visible=False)
+                    queue_preflight_table = gr.Dataframe(headers=['Shot', 'State', 'Result', 'Details'], interactive=False, type='array', label='Batch readiness', visible=False)
+                    batch_history_status = gr.Textbox(label='Batch history', value='No batch runs recorded for this episode.', interactive=False, visible=False)
+                    batch_history_table = gr.Dataframe(headers=['Run', 'Status', 'Shots', 'Started', 'Finished', 'Scope', 'Details'], interactive=False, type='array', label='Recent batch runs', visible=False)
+                    continuity_output = gr.Markdown('Run a continuity check before rendering.', visible=False)
+                    with gr.Row(visible=False):
+                        check_continuity_button = gr.Button('Run continuity check')
+                        ai_continuity_button = gr.Button('AI continuity review')
             with gr.Tab('Review', id='review'):
                 review_issue_queue = gr.HTML(value=review_issue_queue_html(startup_value))
                 with gr.Row():
@@ -9664,8 +9672,8 @@ def build_ui():
         project.change(review_issue_choices, project, review_issue_selector, queue=False, show_progress='hidden')
         project.change(cut_approval_status_text, project, cut_approval_status, queue=False, show_progress='hidden')
         project.change(export_delivery_card_html, project, export_delivery_card, queue=False, show_progress='hidden')
-        advanced_tools_toggle.change(advanced_create_focus_style, [advanced_tools_toggle, advanced_create_focus], advanced_tools_style, queue=False, show_progress='hidden')
-        advanced_create_focus.change(advanced_create_focus_style, [advanced_tools_toggle, advanced_create_focus], advanced_tools_style, queue=False, show_progress='hidden')
+        advanced_tools_toggle.change(advanced_create_tools_visibility, [advanced_tools_toggle, advanced_create_focus], [advanced_tools_style, create_advanced_column], queue=False, show_progress='hidden')
+        advanced_create_focus.change(advanced_create_tools_visibility, [advanced_tools_toggle, advanced_create_focus], [advanced_tools_style, create_advanced_column], queue=False, show_progress='hidden')
         character_tools_toggle.change(advanced_character_tools_style, character_tools_toggle, character_tools_style, queue=False, show_progress='hidden')
         export_tools_toggle.change(advanced_export_tools_style, export_tools_toggle, export_tools_style, queue=False, show_progress='hidden')
         review_tools_toggle.change(
