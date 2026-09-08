@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.41 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.42 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -423,6 +423,11 @@ The Create information-architecture slice is also implemented:
   by a closed session. A stale run shows **Restart recovery available** and
   routes the user through saved-output verification before resuming; it does
   not relabel an active provider job during a read-only refresh.
+- The shared job bar now reveals one compact action row only while work is
+  active or recovery is needed. Pause, Resume, and Stop control the existing
+  supervised pass; a single **Fix automatically** action repairs saved work,
+  or resumes a saved production pipeline, without exposing stage-specific
+  controls in the guided shell.
 - Characters now opens with an identity board that keeps each character's
   reference, appearance, voice direction, shot usage, and linked world assets
   together, followed by the episode's shared visual language. The existing

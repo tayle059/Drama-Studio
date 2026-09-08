@@ -2949,6 +2949,35 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertNotIn('LM Studio', bar)
         self.assertNotIn('LTX', bar)
 
+    def test_shared_job_controls_stay_hidden_until_work_needs_attention(self):
+        idle = app.shared_job_controls_state('test')
+        self.assertFalse(idle[0].visible)
+
+        path, episode = app.load('test')
+        episode['batch_runs'] = [{
+            'id': 'production-live',
+            'kind': 'production_pipeline',
+            'status': 'running',
+            'stage': 'video_render',
+            'shot_ids': ['shot-1'],
+            'completed_shots': [],
+            'settings': {'scope': 'Included cut only'},
+        }]
+        app.core.save_episode(path, episode)
+        active = app.shared_job_controls_state('test')
+        self.assertTrue(active[0].visible)
+        self.assertTrue(active[1].visible)
+        self.assertFalse(active[2].visible)
+        self.assertTrue(active[3].visible)
+        self.assertFalse(active[4].visible)
+
+        episode['batch_runs'][0]['status'] = 'interrupted'
+        app.core.save_episode(path, episode)
+        recovery = app.shared_job_controls_state('test')
+        self.assertTrue(recovery[0].visible)
+        self.assertTrue(recovery[4].visible)
+        self.assertEqual(recovery[4].value, 'Resume production')
+
     def test_shared_job_bar_reports_parent_stage_and_child_item_progress(self):
         path, episode = app.load('test')
         episode['batch_runs'] = [

@@ -1614,6 +1614,105 @@ def shared_job_bar_html(value):
     return render_job_bar({'title': 'AI production is idle', 'detail': 'Your episode is saved. Use the highlighted next action when you are ready.', 'state_label': 'Ready'})
 
 
+def shared_job_controls_state(value):
+    """Hydrate the compact job actions without exposing technical controls.
+
+    The guided shell keeps pause, resume, stop, and recovery actions out of
+    sight while the studio is idle. When a long job is active or a saved run
+    needs attention, this single row becomes the safe control point shared by
+    every workspace; the detailed stage controls remain in Advanced mode.
+    """
+    hidden = (
+        gr.Row(visible=False),
+        gr.Button(visible=False),
+        gr.Button(visible=False),
+        gr.Button(visible=False),
+        gr.Button(visible=False),
+    )
+    if not value:
+        return hidden
+    try:
+        project, episode = load(value)
+    except (OSError, ValueError, KeyError, TypeError):
+        return hidden
+
+    runs = [item for item in (episode.get('batch_runs', []) or []) if isinstance(item, dict)]
+    active_states = {'running', 'pausing', 'paused', 'stopping'}
+    active_run = next(
+        (item for item in reversed(runs) if str(item.get('status', '') or '').casefold() in active_states),
+        None,
+    )
+    if active_run:
+        kind = str(active_run.get('kind', '') or '').casefold()
+        if (
+            kind in {'production_pipeline', 'story_package'}
+            and str(active_run.get('started_at', '') or '').strip()
+            and not _parent_run_is_live(project, active_run.get('id', ''))
+        ):
+            active_run = None
+    if active_run:
+        status = str(active_run.get('status', '') or '').casefold()
+        return (
+            gr.Row(visible=True),
+            gr.Button(value='Pause', visible=status in {'running', 'pausing'}),
+            gr.Button(value='Resume', visible=status in {'paused', 'pausing', 'stopping'}),
+            gr.Button(value='Stop after current item', visible=status in active_states, variant='stop'),
+            gr.Button(value='Fix automatically', visible=False),
+        )
+
+    # A stale or failed production parent has saved settings that can be
+    # resumed safely. Other failed/interrupted work still benefits from the
+    # generic recovery pass, which repairs orphaned shots and provider jobs.
+    resumable = _latest_resumable_production_run(value)
+    latest_run = runs[-1] if runs else None
+    needs_recovery = bool(
+        resumable
+        or (
+            latest_run
+            and str(latest_run.get('status', '') or '').casefold() in {'failed', 'interrupted', 'stopped'}
+        )
+    )
+    if needs_recovery:
+        label = 'Resume production' if resumable else 'Fix automatically'
+        return (
+            gr.Row(visible=True),
+            gr.Button(visible=False),
+            gr.Button(visible=False),
+            gr.Button(visible=False),
+            gr.Button(value=label, visible=True, variant='primary'),
+        )
+    return hidden
+
+
+def fix_current_run(value):
+    """Repair saved work or resume the newest production run from Home."""
+    if not value:
+        yield 'Choose an episode before starting recovery.'
+        return
+    resumable = _latest_resumable_production_run(value)
+    if resumable:
+        yield 'Resuming the saved production run. Completed work will be reused.'
+        try:
+            for update in resume_production_pipeline(value):
+                if isinstance(update, tuple) and update:
+                    yield str(update[0] or 'Production resume is running.')
+                else:
+                    yield str(update or 'Production resume is running.')
+        except Exception as exc:
+            yield f'Production resume needs attention: {exc}'
+        return
+    try:
+        message, _ = recover_interrupted(value)
+        yield message
+    except Exception as exc:
+        yield f'Automatic recovery needs attention: {exc}'
+    try:
+        _, status, _ = recover_orchestration_jobs(value)
+        yield status
+    except Exception as exc:
+        yield f'Provider-job recovery needs attention: {exc}'
+
+
 def _shot_strip_thumbnail(project, shot):
     """Return a small embedded storyboard/review frame for a shot card."""
     candidates = []
@@ -8585,6 +8684,12 @@ def build_ui():
         startup_orchestration_job_choices, startup_orchestration_job_value = _orchestration_job_choice_values(startup_value)
         gr.Markdown('# DRAMA STUDIO\nYour local AI showrunner', elem_id='masthead')
         job_bar = gr.HTML(value=startup_job_bar, elem_id='studio-job-status')
+        with gr.Row(visible=False, elem_id='studio-job-controls') as job_controls:
+            job_pause_button = gr.Button('Pause', variant='secondary', visible=False)
+            job_resume_button = gr.Button('Resume', variant='secondary', visible=False)
+            job_stop_button = gr.Button('Stop after current item', variant='stop', visible=False)
+            job_fix_button = gr.Button('Fix automatically', variant='primary', visible=False)
+        job_action_status = gr.Textbox(label='Job action status', interactive=False, visible=False)
         with gr.Row():
             project = gr.Dropdown(choices=episode_choices, value=episode_choices[0][1] if episode_choices else None, label='Current episode', scale=3)
             refresh = gr.Button('Refresh studio', scale=1, visible=False)
@@ -9217,6 +9322,7 @@ def build_ui():
         handoff_outputs = [handoff_table, handoff_status]
         orchestration_job_outputs = [orchestration_job_table, orchestration_job_status, orchestration_job_selector]
         home_outputs = [home_summary, home_continue_button, home_stage_rail]
+        job_controls_outputs = [job_controls, job_pause_button, job_resume_button, job_stop_button, job_fix_button]
         guided_generation_outputs = [generate_episode_button, guided_generation_status]
         guided_generation_options_outputs = [guided_storyboard_toggle, guided_visual_review_toggle]
         ui_refresh_timer = gr.Timer(3.0, active=True)
@@ -9237,6 +9343,7 @@ def build_ui():
         ).then(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(home_view, project, home_outputs, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(shared_job_controls_state, project, job_controls_outputs, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
@@ -9293,6 +9400,7 @@ def build_ui():
         app.load(lambda: cast_ai_state(startup_episode_key()), outputs=[cast_ai_table, cast_ai_status])
         app.load(lambda: load_comfyui_settings(startup_episode_key()), outputs=[comfy_endpoint, comfy_checkpoint, comfy_identity_mode])
         app.load(lambda: orchestration_diagnostics(startup_episode_key()), outputs=orchestration_outputs)
+        app.load(lambda: shared_job_controls_state(startup_episode_key()), outputs=job_controls_outputs)
         app.load(lambda: orchestration_handoff_rows(startup_episode_key()), outputs=handoff_outputs)
         app.load(lambda: orchestration_job_rows(startup_episode_key()), outputs=orchestration_job_outputs[:2]).then(lambda: orchestration_job_choices(startup_episode_key()), outputs=orchestration_job_selector)
         app.load(lambda: dialogue_audio_preflight(startup_episode_key(), DIALOGUE_AUDIO_SCOPES[0]), outputs=[dialogue_audio_preflight_table, dialogue_audio_batch_status])
@@ -9320,6 +9428,7 @@ def build_ui():
         app.load(lambda: ai_queue_draft_preflight(startup_episode_key(), AI_DRAFT_SCOPES[0], 'http://127.0.0.1:1234', ''), outputs=[ai_draft_preflight_table, ai_draft_batch_status])
         project.change(home_view, project, home_outputs, queue=False, show_progress='hidden')
         project.change(shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden')
+        project.change(shared_job_controls_state, project, job_controls_outputs, queue=False, show_progress='hidden')
         project.change(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
         project.change(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
         project.change(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
@@ -9709,6 +9818,23 @@ def build_ui():
         ).then(edit_list_state, project, [edit_list_file, edit_list_status]
         ).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]
         ).then(dashboard, project, dashboard_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs).then(production_pipeline_resume_state, project, production_resume_status)
+        job_pause_button.click(request_batch_pause, outputs=job_action_status, queue=False, show_progress='hidden').then(
+            shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden'
+        ).then(shared_job_controls_state, project, job_controls_outputs, queue=False, show_progress='hidden')
+        job_resume_button.click(request_batch_resume, outputs=job_action_status, queue=False, show_progress='hidden').then(
+            shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden'
+        ).then(shared_job_controls_state, project, job_controls_outputs, queue=False, show_progress='hidden')
+        job_stop_button.click(request_batch_cancel, outputs=job_action_status, queue=False, show_progress='hidden').then(
+            shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden'
+        ).then(shared_job_controls_state, project, job_controls_outputs, queue=False, show_progress='hidden')
+        job_fix_button.click(
+            fix_current_run,
+            project,
+            job_action_status,
+            concurrency_limit=1,
+        ).then(shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden').then(
+            shared_job_controls_state, project, job_controls_outputs, queue=False, show_progress='hidden'
+        )
     return app
 
 
