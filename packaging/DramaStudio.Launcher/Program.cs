@@ -286,6 +286,35 @@ internal sealed class LauncherForm : Form
         var target = Path.Combine(DataRoot, name);
         if (Directory.Exists(target) || !Directory.Exists(source)) return;
         CopyDirectory(source, target);
+        if (string.Equals(name, "episodes", StringComparison.OrdinalIgnoreCase))
+            RewriteSeedEpisodePaths(target);
+    }
+
+    private void RewriteSeedEpisodePaths(string episodesRoot)
+    {
+        // Packaged seed episodes may contain absolute references to the
+        // extracted ZIP folder. Once copied into the update-safe data folder,
+        // rewrite only that package prefix so references remain valid after
+        // first launch and future app upgrades.
+        var packagePrefix = _packageRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var dataPrefix = DataRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.IsNullOrWhiteSpace(packagePrefix) || string.IsNullOrWhiteSpace(dataPrefix)) return;
+        foreach (var jsonPath in Directory.EnumerateFiles(episodesRoot, "*.json", SearchOption.AllDirectories))
+        {
+            try
+            {
+                var text = File.ReadAllText(jsonPath);
+                var rewritten = text.Replace(packagePrefix, dataPrefix, StringComparison.OrdinalIgnoreCase);
+                if (!string.Equals(text, rewritten, StringComparison.Ordinal))
+                    File.WriteAllText(jsonPath, rewritten);
+            }
+            catch
+            {
+                // A single optional revision should not prevent the local
+                // studio from opening; the episode remains available for
+                // manual repair in the diagnostics workspace.
+            }
+        }
     }
 
     private static void CopyDirectory(string source, string target)
