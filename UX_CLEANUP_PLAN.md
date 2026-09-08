@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.39 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.40 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -401,6 +401,10 @@ The Create information-architecture slice is also implemented:
 - Review keeps the screening room, take decision, shot board, and visual shot
   strip visible while hiding the detailed shot inspector, continuity controls,
   camera recipe, and render actions behind **Show advanced shot tools**.
+- Review's default surface now keeps the exception queue and screening evidence
+  readable by hiding take controls, shot editing/navigation, and browser filters
+  behind the same advanced-tools switch; the selected-shot picker remains
+  available for opening a saved take.
 - Review's visual-review, storyboard, take-comparison, and frame-capture labs
   now share that same hidden container and open with the advanced shot tools.
 - After story and cast/style approval, Create exposes one **Generate episode**

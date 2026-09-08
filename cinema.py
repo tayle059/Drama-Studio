@@ -8802,8 +8802,8 @@ def build_ui():
                     with gr.Column(scale=2):
                         player = gr.Video(label='Screening room', interactive=False, height=390)
                         media_status = gr.Textbox(label='Media facts', value='Choose a rendered take to inspect its media facts.', interactive=False)
-                        takes = gr.Dropdown(label='Takes', choices=[])
-                        with gr.Row():
+                        takes = gr.Dropdown(label='Takes', choices=[], elem_classes=['advanced-review-panel'])
+                        with gr.Row(elem_classes=['advanced-review-panel']):
                             take_rating = gr.Dropdown(list(TAKE_RATINGS), value='Unrated', label='Take decision', scale=1)
                             take_review_notes = gr.Textbox(label='Review notes', placeholder='Continuity, performance, lip sync, or edit note…', scale=2)
                             save_take_review_button = gr.Button('Save review', scale=1)
@@ -8839,21 +8839,21 @@ def build_ui():
                             with gr.Row(elem_classes=['advanced-review-panel']):
                                 capture_frame = gr.Dropdown(['First frame', 'Last frame'], value='First frame', label='Capture frame', scale=1)
                                 capture_frame_button = gr.Button('Save frame to cast', scale=1)
-                        use = gr.Button('Use this take in the episode')
+                        use = gr.Button('Use this take in the episode', elem_classes=['advanced-review-panel'])
                         table = gr.Dataframe(headers=['Shot', 'Scene', 'State', 'Cut', 'Seconds', 'Dialogue', 'Audio', 'Resolution', 'Review'], interactive=False, label='Episode shot board')
                         gr.Markdown('### Visual shot strip')
                         shot_strip = gr.HTML(value=shot_strip_html(startup_value, startup_shot_key(startup_value)))
                         review_tools_toggle = gr.Checkbox(label='Show advanced shot tools', value=False, info='Open the detailed shot editor, continuity controls, camera recipe, and render actions for a selected shot.')
                         review_tools_style = gr.HTML(value=advanced_review_tools_style(False))
-                        selected = gr.Dropdown(choices=[], label='Edit or generate a saved shot', info='Clear this selection to compose a new shot.')
-                        with gr.Row():
+                        selected = gr.Dropdown(choices=[], label='Shot to screen', info='Choose a shot to load its saved take. Open advanced shot tools only when it needs editing.')
+                        with gr.Row(elem_classes=['advanced-review-panel']):
                             new = gr.Button('New shot')
                             duplicate = gr.Button('Duplicate shot')
                             archive = gr.Button('Archive / restore')
                             carry = gr.Button('Use previous ending frame')
                             earlier = gr.Button('Move earlier')
                             later = gr.Button('Move later')
-                        with gr.Row():
+                        with gr.Row(elem_classes=['advanced-review-panel']):
                             shot_search = gr.Textbox(label='Find shot', placeholder='Search shot id, scene, type, or dialogue…', scale=2)
                             scene_filter = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Scene', scale=1, info='Focus the browser on one scene.')
                             shot_filter = gr.Dropdown(list(SHOT_FILTERS), value=SHOT_FILTERS[0], label='Show', scale=1)
