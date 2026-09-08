@@ -64,6 +64,7 @@ from ui.visibility import (
 from ui.job_controls import job_controls_decision
 from ui.app import APP_CSS
 from ui.home import build_home_tab
+from ui.create import build_create_guidance
 from workflows.episode_pipeline import (
     completed_production_stage_count,
     empty_episode_stage_snapshot,
@@ -8944,39 +8945,24 @@ def build_ui():
             dashboard_table = home_components['dashboard_table']
             refresh_dashboard_button = home_components['refresh_dashboard_button']
             with gr.Tab('Create', id='create'):
-                gr.Markdown('## Build the story package\nDescribe the episode once. The local writer will create the beats, screenplay, cast suggestions, visual direction, scenes, and shot plan. Nothing visual is generated until you approve the package.')
-                with gr.Row():
-                    plan_premise = gr.Textbox(label='What happens in this episode?', placeholder='Describe the central problem, characters, stakes, and ending you want. Leave empty to use the saved premise.', lines=4, scale=3)
-                    plan_target = gr.Number(label='Target minutes', value=60, minimum=1, maximum=180, precision=1, scale=1)
-                blueprint_button = gr.Button('Build episode plan', variant='primary')
-                story_package_card = gr.HTML(value=startup_story_package)
-                with gr.Row():
-                    approve_story_button = gr.Button('Approve story package', variant='primary', scale=1, visible=False, interactive=False)
-                    story_approval_status = gr.Textbox(label='Next step', value='Build or review the story package, then approve it.', interactive=False, scale=3)
-                story_package_preview = gr.HTML(value=startup_story_package_preview)
-                generate_episode_button = gr.Button('Generate episode', variant='primary', visible=False)
-                guided_generation_status = gr.Textbox(
-                    label='Episode generation',
-                    value='Approve cast & style to unlock episode generation.',
-                    interactive=False,
-                    visible=False,
+                create_guidance = build_create_guidance(
+                    startup_story_package=startup_story_package,
+                    startup_story_package_preview=startup_story_package_preview,
                 )
-                with gr.Row():
-                    guided_storyboard_toggle = gr.Checkbox(
-                        label='Create storyboard stills',
-                        value=False,
-                        info='Optional local planning frames before rendering.',
-                        visible=False,
-                    )
-                    guided_visual_review_toggle = gr.Checkbox(
-                        label='Run AI quality review',
-                        value=False,
-                        info='Optional local visual checks after rendering.',
-                        visible=False,
-                    )
-                advanced_tools_toggle = gr.Checkbox(label='Show all advanced tools', value=False, info='Open every technical Create inspector at once. For a smaller view, choose one Advanced focus below.')
-                advanced_create_focus = gr.Dropdown(list(ADVANCED_CREATE_FOCUSES), value='None', label='Advanced focus', info='Open one stage-specific inspector without exposing the rest of Create.')
-                advanced_tools_style = gr.HTML(value=advanced_create_focus_style(False, 'None'))
+                plan_premise = create_guidance['plan_premise']
+                plan_target = create_guidance['plan_target']
+                blueprint_button = create_guidance['blueprint_button']
+                story_package_card = create_guidance['story_package_card']
+                approve_story_button = create_guidance['approve_story_button']
+                story_approval_status = create_guidance['story_approval_status']
+                story_package_preview = create_guidance['story_package_preview']
+                generate_episode_button = create_guidance['generate_episode_button']
+                guided_generation_status = create_guidance['guided_generation_status']
+                guided_storyboard_toggle = create_guidance['guided_storyboard_toggle']
+                guided_visual_review_toggle = create_guidance['guided_visual_review_toggle']
+                advanced_tools_toggle = create_guidance['advanced_tools_toggle']
+                advanced_create_focus = create_guidance['advanced_create_focus']
+                advanced_tools_style = create_guidance['advanced_tools_style']
                 with gr.Column(visible=False) as create_advanced_column:
                     gr.Markdown('### Story & screenplay\nPaste or write a screenplay below. Save it to parse scene headings and dialogue into reviewable scene cards, then create draft coverage from those cards. Video generation starts only when you run the supervised production action or generate a selected shot in Review.', elem_classes=['advanced-create-panel', 'advanced-create-story'])
                     screenplay_text = gr.Textbox(label='Episode screenplay', placeholder='INT. APARTMENT KITCHEN - NIGHT\n\nMARA\nI never sent that letter.\n\nELI watches the envelope.', lines=14, elem_classes=['advanced-create-panel', 'advanced-create-story'])
