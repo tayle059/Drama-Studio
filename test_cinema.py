@@ -171,6 +171,9 @@ class CinemaTests(unittest.TestCase):
         self.assertEqual(captured['command'][1], '-u')
         self.assertEqual(captured['command'][2], 'wgp.py')
         self.assertEqual(captured['env']['PYTHONUNBUFFERED'], '1')
+        log_path = self.project / 'rendered' / 'logs' / '0001-startup_check.stdout.log'
+        self.assertIn('Launching Wan2GP', log_path.read_text(encoding='utf-8'))
+        self.assertIn('startup/model load', (self.project / 'rendered' / 'logs' / '0001-startup_check.stderr.log').read_text(encoding='utf-8'))
 
     def test_generation_error_explains_gpu_memory_recovery(self):
         message = app.format_generation_error(RuntimeError('CUDA out of memory while allocating latent'))

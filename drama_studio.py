@@ -1363,6 +1363,7 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
     shot["status"] = "rendering"
     shot["last_error"] = ""
     shot["render_started_at"] = now_iso()
+    shot["render_phase"] = "starting Wan2GP"
     # A stale rerender replaces the current take. Preserve that take exactly
     # once so retries after a renderer failure do not duplicate history.
     if shot.get("output_path") and shot.get("stale_reason") and not shot.get("stale_take_saved_at"):
@@ -1408,12 +1409,23 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
             episode.setdefault("orchestration", {})["last_job_id"] = orchestration_job["id"]
             save_episode(project, episode)
             with stdout_path.open("w", encoding="utf-8") as stdout, stderr_path.open("w", encoding="utf-8") as stderr:
+                stdout.write(
+                    f"[Drama Studio] Launching Wan2GP · profile {episode['workflow']['profile']} · "
+                    f"{episode['workflow']['resolution']} · {episode['workflow']['steps']} steps · "
+                    f"seed {shot.get('seed', '')} · {now_iso()}\n"
+                )
+                stdout.flush()
+                stderr.write("[Drama Studio] Waiting for Wan2GP startup/model load; this can take several minutes on first use.\n")
+                stderr.flush()
+                shot["render_phase"] = "Wan2GP startup/model load"
+                save_episode(project, episode)
                 completed = subprocess.run(command, cwd=RENDER_ROOT, env=env, stdout=stdout, stderr=stderr, check=False)
             new_files = [p for p in output_dir.glob("*.mp4") if p.resolve() not in before]
             if completed.returncode != 0 or not new_files:
                 error = f"Wan2GP exited with {completed.returncode}; inspect {stderr_path}"
                 shot["status"] = "error"
                 shot["last_error"] = error
+                shot.pop("render_phase", None)
                 shot.pop("render_started_at", None)
                 save_episode(project, episode)
                 raise RuntimeError(error)
@@ -1429,6 +1441,7 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
             shot["rendered_signature"] = str(shot.get("source_signature", "") or "")
             shot["stale_reason"] = ""
             shot["stale_take_saved_at"] = ""
+            shot.pop("render_phase", None)
             shot.pop("render_started_at", None)
             shot["stdout_log"] = str(stdout_path.relative_to(project)).replace("\\", "/")
             shot["stderr_log"] = str(stderr_path.relative_to(project)).replace("\\", "/")
@@ -1438,6 +1451,7 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
     except OrchestratorBusy as exc:
         shot["status"] = "ready"
         shot["last_error"] = str(exc)
+        shot.pop("render_phase", None)
         shot.pop("render_started_at", None)
         save_episode(project, episode)
         raise
@@ -1445,6 +1459,7 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
         if shot.get("status") == "rendering":
             shot["status"] = "error"
             shot["last_error"] = "Render stopped before a completed video was recorded; retry this shot."
+            shot.pop("render_phase", None)
             shot.pop("render_started_at", None)
             save_episode(project, episode)
         raise
@@ -1482,6 +1497,7 @@ def recover_interrupted_renders(project_value: str | Path) -> str:
                 if shot.get("dialogue", "").strip() and not media.get("has_audio"):
                     raise RuntimeError("dialogue output has no audio stream")
                 shot.update(status="rendered", media=media, rendered_at=shot.get("rendered_at") or now_iso())
+                shot.pop("render_phase", None)
                 shot.pop("render_started_at", None)
                 recovered += 1
                 recovered_ids.append(str(shot.get("id", "")))
@@ -1489,6 +1505,7 @@ def recover_interrupted_renders(project_value: str | Path) -> str:
             except (FileNotFoundError, RuntimeError):
                 pass
         shot.update(status="error", last_error="Render was interrupted before a verified video was saved.")
+        shot.pop("render_phase", None)
         shot.pop("render_started_at", None)
         retryable += 1
         retryable_ids.append(str(shot.get("id", "")))
