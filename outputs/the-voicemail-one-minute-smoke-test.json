@@ -64,13 +64,13 @@
       }
     ],
     "validation_shots": [
-      {"shot_id": "b01_establishing", "seed": 50011, "render_seconds": 226.93, "duration_seconds": 5.042, "resolution": "448x256", "has_audio": true},
-      {"shot_id": "b01_dialogue", "seed": 50012, "render_seconds": 199.82, "duration_seconds": 5.042, "resolution": "448x256", "has_audio": true, "dialogue": "The phone rang twice, then stopped."},
-      {"shot_id": "b01_reaction", "seed": 50013, "render_seconds": 202.34, "duration_seconds": 5.042, "resolution": "448x256", "has_audio": true}
+      {"shot_id": "b01_establishing", "seed": 50011, "render_seconds": 214.9, "duration_seconds": 5.042, "resolution": "448x256", "has_audio": true, "peak_gpu_memory_mib": 3577, "minimum_system_memory_available_mib": 53},
+      {"shot_id": "b01_dialogue", "seed": 50012, "render_seconds": 198.79, "duration_seconds": 5.042, "resolution": "448x256", "has_audio": true, "dialogue": "The phone rang twice, then stopped.", "peak_gpu_memory_mib": 3577, "minimum_system_memory_available_mib": 21},
+      {"shot_id": "b01_reaction", "seed": 50013, "render_seconds": 198.63, "duration_seconds": 5.042, "resolution": "448x256", "has_audio": true, "peak_gpu_memory_mib": 3577, "minimum_system_memory_available_mib": 241}
     ],
     "rendered_shots": 3,
     "playable_video": true,
-    "limitation": "Peak GPU and system memory were not sampled during the completed three-shot validation; full episode rendering remains queued and should be benchmarked after the first cut review.",
+    "limitation": "Profile 5 completed all three validation shots but left as little as 21 MiB of system RAM available; full episode rendering remains queued and should be monitored shot by shot.",
     "compatibility_patch": "Runtime aligned to transformers==4.54.0 and tokenizers==0.21.4; Drama Studio sets NUMBA_CACHE_DIR to writable app data.",
     "handoff_fix_verified": true
   },

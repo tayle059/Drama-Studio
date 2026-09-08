@@ -38,7 +38,9 @@ def main() -> int:
     output.mkdir(parents=True, exist_ok=True)
     telemetry = [shot.get("render_telemetry", {}) for shot in shots if isinstance(shot.get("render_telemetry"), dict)]
     gpu_peaks = [item.get("peak_gpu_memory_mib") for item in telemetry if isinstance(item.get("peak_gpu_memory_mib"), (int, float))]
+    gpu_totals = [item.get("gpu_memory_total_mib") for item in telemetry if isinstance(item.get("gpu_memory_total_mib"), (int, float))]
     system_peaks = [item.get("peak_system_memory_used_mib") for item in telemetry if isinstance(item.get("peak_system_memory_used_mib"), (int, float))]
+    system_totals = [item.get("system_memory_total_mib") for item in telemetry if isinstance(item.get("system_memory_total_mib"), (int, float))]
     available_values = [item.get("minimum_system_memory_available_mib") for item in telemetry if isinstance(item.get("minimum_system_memory_available_mib"), (int, float))]
     result = {
         "schema_version": 1,
@@ -71,7 +73,9 @@ def main() -> int:
         "hardware": {
             "gpu": gpu,
             "peak_gpu_memory_mib": max(gpu_peaks) if gpu_peaks else None,
+            "gpu_memory_total_mib": max(gpu_totals) if gpu_totals else None,
             "peak_system_memory_used_mib": max(system_peaks) if system_peaks else None,
+            "system_memory_total_mib": max(system_totals) if system_totals else None,
             "minimum_system_memory_available_mib": min(available_values) if available_values else None,
             "measurement_note": "Peak resource sampling is recorded per shot by Drama Studio." if telemetry else (
                 "Peak memory was not sampled during these completed runs; the next benchmark pass should sample "
@@ -115,7 +119,13 @@ def main() -> int:
             f"Total verified media: {result['result']['total_media_seconds']} seconds",
             f"Shared reference SHA-256: {result['shared_reference']['sha256']}",
             "",
-            "Peak resource values are populated when the render telemetry sampler has data; the saved logs and per-shot settings remain reproducible.",
+            "## Resource telemetry",
+            "",
+            f"Peak GPU memory: {result['hardware']['peak_gpu_memory_mib']} MiB of {result['hardware'].get('gpu_memory_total_mib') or 'unknown'} MiB",
+            f"Peak system memory used: {result['hardware']['peak_system_memory_used_mib']} MiB of {result['hardware'].get('system_memory_total_mib') or 'unknown'} MiB",
+            f"Minimum system memory available: {result['hardware']['minimum_system_memory_available_mib']} MiB",
+            "",
+            "The saved logs and per-shot settings remain reproducible.",
         ]
     )
     (output / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "created_at": "2026-09-08T10:12:23+00:00",
+  "created_at": "2026-09-08T11:06:41+00:00",
   "title": "The Voicemail",
   "shots": [
     {
@@ -9,10 +9,10 @@
       "seed": 50011,
       "dialogue": "",
       "reference_image": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\references\\315b9e2210f04d4893fd87589d6a51fb.png",
-      "render_seconds": 226.93,
+      "render_seconds": 214.9,
       "media": {
-        "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\rendered\\2026-09-08-04h58m52s_seed50011_Mara Adult woman in her thirties with brown hair.mp4",
-        "size_bytes": 688302,
+        "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\rendered\\2026-09-08-05h54m33s_seed50011_Mara Adult woman in her thirties with brown hair.mp4",
+        "size_bytes": 688273,
         "duration_seconds": 5.042,
         "video": {
           "codec": "h264",
@@ -37,9 +37,9 @@
       "seed": 50012,
       "dialogue": "The phone rang twice, then stopped.",
       "reference_image": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\references\\315b9e2210f04d4893fd87589d6a51fb.png",
-      "render_seconds": 199.82,
+      "render_seconds": 198.79,
       "media": {
-        "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\rendered\\2026-09-08-05h03m34s_seed50012_Mara Adult woman in her thirties with brown hair.mp4",
+        "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\rendered\\2026-09-08-05h57m54s_seed50012_Mara Adult woman in her thirties with brown hair.mp4",
         "size_bytes": 690160,
         "duration_seconds": 5.042,
         "video": {
@@ -65,9 +65,9 @@
       "seed": 50013,
       "dialogue": "",
       "reference_image": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\references\\315b9e2210f04d4893fd87589d6a51fb.png",
-      "render_seconds": 202.34,
+      "render_seconds": 198.63,
       "media": {
-        "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\rendered\\2026-09-08-05h07m04s_seed50013_Mara Adult woman in her thirties with brown hair.mp4",
+        "path": "C:\\Users\\tayle\\OneDrive\\Documents\\ChatGPT\\Drama Studio\\episodes\\the-voicemail-4a4a64\\rendered\\2026-09-08-06h01m11s_seed50013_Mara Adult woman in her thirties with brown hair.mp4",
         "size_bytes": 683673,
         "duration_seconds": 5.042,
         "video": {
@@ -104,14 +104,17 @@
   },
   "hardware": {
     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 8151, 610.47",
-    "peak_gpu_memory_mib": null,
-    "peak_system_memory_mib": null,
-    "measurement_note": "Peak memory was not sampled during these completed runs; the next benchmark pass should sample nvidia-smi and child-process working set continuously."
+    "peak_gpu_memory_mib": 3577,
+    "gpu_memory_total_mib": 8151,
+    "peak_system_memory_used_mib": 32039,
+    "system_memory_total_mib": 32060,
+    "minimum_system_memory_available_mib": 21,
+    "measurement_note": "Peak resource sampling is recorded per shot by Drama Studio."
   },
   "result": {
     "rendered_count": 3,
     "all_playable_with_audio": true,
     "total_media_seconds": 15.126,
-    "total_render_seconds": 629.09
+    "total_render_seconds": 612.32
   }
 }
