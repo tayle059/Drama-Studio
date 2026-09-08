@@ -39,6 +39,7 @@ from model_setup import inspect_paths, model_reference
 from PIL import Image, ImageDraw, ImageOps
 from presenters.characters import render_cast_style_card, render_character_board
 from presenters.create import render_story_package_card, render_story_package_preview
+from presenters.export import render_export_delivery_card
 from presenters.home import render_episode_cards, render_home
 from presenters.review import render_review_issue_queue
 from repositories.episodes import EpisodeRepository
@@ -8391,42 +8392,23 @@ def export_delivery_card_html(value):
     """Render the single delivery decision shown on the default Export view."""
     value = value or startup_episode_key()
     if not value:
-        return '<section class="story-package-card is-empty"><div><span>DELIVERY</span><h3>Create an episode first</h3><p>Your approved cut, subtitle choice, and YouTube preset will appear here.</p></div></section>'
+        return render_export_delivery_card(None, empty=True)
     path, episode = load(value)
     rows, preflight_status = export_preflight(value)
-    blockers = [row for row in rows if len(row) >= 4 and str(row[2]) == 'Blocked']
     _, cut_approved = _cut_approval(episode)
     exports = episode.get('exports', {}) if isinstance(episode.get('exports', {}), dict) else {}
     final_value = str(exports.get('final_video', '') or '').strip()
     final_path = path / final_value if final_value and not Path(final_value).is_absolute() else Path(final_value)
     profile = str(exports.get('profile', 'YouTube landscape · 1080p') or 'YouTube landscape · 1080p')
     subtitles = str(exports.get('subtitle_mode', core.EXPORT_SUBTITLE_MODES[0]) or core.EXPORT_SUBTITLE_MODES[0])
-    if blockers:
-        details = ''.join(f'<li>{html.escape(str(row[0]))}: {html.escape(str(row[3]))}</li>' for row in blockers[:3])
-        return (
-            '<section class="story-package-card is-empty"><div><span>DELIVERY · BLOCKED</span>'
-            f'<h3>Fix {len(blockers)} item(s) before export</h3><p>{html.escape(preflight_status)}</p>'
-            f'<ul>{details}</ul></div></section>'
-        )
-    if not cut_approved:
-        return (
-            '<section class="story-package-card is-review"><div><span>DELIVERY · REVIEW GATE</span>'
-            '<h3>Approve the cut before delivery</h3>'
-            f'<p>{html.escape(profile)} · {html.escape(subtitles)} · Preflight is ready. Open Review and approve the current cut.</p>'
-            '</div></section>'
-        )
-    if final_value and final_path.is_file():
-        return (
-            '<section class="story-package-card is-approved"><div><span>DELIVERY READY</span>'
-            '<h3>The latest YouTube package is saved</h3>'
-            f'<p>{html.escape(profile)} · {html.escape(subtitles)} · {html.escape(final_path.name)}</p>'
-            '</div></section>'
-        )
-    return (
-        '<section class="story-package-card is-review"><div><span>DELIVERY · READY</span>'
-        '<h3>Export the approved episode</h3>'
-        f'<p>{html.escape(profile)} · {html.escape(subtitles)} · Preflight passed. Select Export episode to create the video, subtitles, backup, and handoff package.</p>'
-        '</div></section>'
+    return render_export_delivery_card(
+        rows,
+        preflight_status=preflight_status,
+        cut_approved=cut_approved,
+        profile=profile,
+        subtitles=subtitles,
+        final_filename=final_path.name if final_value else '',
+        final_exists=bool(final_value and final_path.is_file()),
     )
 
 

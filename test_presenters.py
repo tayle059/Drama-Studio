@@ -2,6 +2,7 @@ import unittest
 
 from presenters.characters import render_cast_style_card, render_character_board
 from presenters.create import render_story_package_card, render_story_package_preview
+from presenters.export import render_export_delivery_card
 from presenters.home import render_episode_cards, render_home
 from presenters.review import render_review_issue_queue
 
@@ -131,6 +132,25 @@ class ReviewPresenterTests(unittest.TestCase):
         self.assertIn('CUT APPROVED', render_review_issue_queue([], approved=True))
         self.assertIn('Approve the cut again', render_review_issue_queue([], approval={'approved_at': 'now'}, approved=False))
         self.assertIn('Approve the cut when ready', render_review_issue_queue([]))
+
+
+class ExportPresenterTests(unittest.TestCase):
+    def test_export_card_reports_blockers_and_escapes_details(self):
+        html = render_export_delivery_card(
+            [['shot-01', 'rendered', 'Blocked', '<missing>']],
+            preflight_status='Export preflight blocked · 1 item(s) need attention.',
+            profile='YouTube <landscape>',
+            subtitles='Sidecar SRT',
+        )
+        self.assertIn('DELIVERY · BLOCKED', html)
+        self.assertIn('Fix 1 item(s) before export', html)
+        self.assertIn('&lt;missing&gt;', html)
+
+    def test_export_card_covers_review_ready_and_saved_states(self):
+        self.assertIn('Create an episode first', render_export_delivery_card(None, empty=True))
+        self.assertIn('Approve the cut before delivery', render_export_delivery_card([], cut_approved=False))
+        self.assertIn('Export the approved episode', render_export_delivery_card([], cut_approved=True))
+        self.assertIn('latest YouTube package is saved', render_export_delivery_card([], cut_approved=True, final_filename='episode.mp4', final_exists=True))
 
 
 if __name__ == '__main__':
