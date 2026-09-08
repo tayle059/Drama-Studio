@@ -6,6 +6,7 @@ from presenters.export import render_export_delivery_card
 from presenters.home import render_episode_cards, render_home
 from presenters.job import render_job_bar
 from presenters.review import render_review_issue_queue
+from presenters.shot_strip import render_shot_strip
 
 
 class HomePresenterTests(unittest.TestCase):
@@ -171,6 +172,24 @@ class JobPresenterTests(unittest.TestCase):
     def test_job_bar_renders_warning_and_idle_states(self):
         self.assertIn('Resume available', render_job_bar({'variant': 'warning', 'title': 'Restart recovery available', 'detail': 'Resume it.' , 'state_label': 'Resume available'}))
         self.assertIn('AI production is ready', render_job_bar({'title': 'AI production is ready', 'detail': 'Create an episode to begin.'}))
+
+
+class ShotStripPresenterTests(unittest.TestCase):
+    def test_shot_strip_renders_selected_card_and_media_facts(self):
+        html = render_shot_strip([
+            {'id': 'shot-01', 'status': 'rendered', 'scene': '<Kitchen>', 'duration_seconds': 5, 'include_in_cut': True, 'review_rating': 'Keep', 'dialogue': 'I kept it.', 'thumbnail': 'data:image/png;base64,abc'},
+            {'id': 'shot-02', 'status': 'ready', 'scene': 'Hall', 'duration_seconds': 'bad', 'include_in_cut': False, 'dialogue': ''},
+        ], selected='shot-01')
+        self.assertIn('Visual shot strip', html)
+        self.assertIn('1/2 rendered', html)
+        self.assertIn('&lt;Kitchen&gt;', html)
+        self.assertIn('I kept it.', html)
+        self.assertIn('border:2px solid', html)
+        self.assertIn('data:image/png;base64,abc', html)
+
+    def test_shot_strip_empty_states_are_guiding(self):
+        self.assertIn('Choose an episode', render_shot_strip([], empty_message='Choose an episode to view its shot strip.'))
+        self.assertIn('No active shots', render_shot_strip([]))
 
 
 if __name__ == '__main__':

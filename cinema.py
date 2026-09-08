@@ -43,6 +43,7 @@ from presenters.export import render_export_delivery_card
 from presenters.home import render_episode_cards, render_home
 from presenters.job import render_job_bar
 from presenters.review import render_review_issue_queue
+from presenters.shot_strip import render_shot_strip
 from repositories.episodes import EpisodeRepository
 from render_telemetry import _system_memory
 from ui.visibility import (
@@ -1774,53 +1775,20 @@ def shot_strip_html(value, selected=None):
     """Render a visual, read-only shot strip for fast episode review."""
     value = value or startup_episode_key()
     if not value:
-        return '<div style="padding:16px;border:1px dashed #475569;border-radius:12px;color:#94a3b8">Choose an episode to view its shot strip.</div>'
+        return render_shot_strip([], empty_message='Choose an episode to view its shot strip.')
     project, episode = load(value)
     shots = sorted(
         [item for item in episode.get('shots', []) if isinstance(item, dict) and not item.get('archived', False)],
         key=lambda item: (item.get('order', 0), item.get('id', '')),
     )
     if not shots:
-        return '<div style="padding:16px;border:1px dashed #475569;border-radius:12px;color:#94a3b8">No active shots yet. Build coverage in Story &amp; Queue.</div>'
-    colors = {'rendered': ('#14532d', '#4ade80'), 'ready': ('#1e3a8a', '#93c5fd'), 'draft': ('#334155', '#cbd5e1'), 'error': ('#7f1d1d', '#fb7185')}
-    cards = []
-    for index, shot in enumerate(shots, start=1):
-        shot_id = str(shot.get('id', f'shot_{index:03d}'))
-        state = str(shot.get('status', 'draft') or 'draft').casefold()
-        fill, border = colors.get(state, ('#334155', '#cbd5e1'))
-        is_selected = str(selected or '') == shot_id
-        thumb = _shot_strip_thumbnail(project, shot)
-        if thumb:
-            media = f'<img src="{thumb}" alt="Shot {html.escape(shot_id)} storyboard" style="width:100%;height:132px;object-fit:cover;border-radius:8px;background:#0f172a" />'
-        else:
-            media = f'<div style="height:132px;border-radius:8px;background:#0f172a;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px">No planning frame</div>'
-        dialogue = str(shot.get('dialogue', '') or '').strip()
-        dialogue = (dialogue[:76] + '…') if len(dialogue) > 76 else dialogue
-        review_rating = str(shot.get('review_rating', 'Unrated') or 'Unrated')
-        cut = 'In cut' if shot.get('include_in_cut', True) else 'Coverage only'
-        duration = float(shot.get('duration_seconds', 0) or 0)
-        style = f'border:2px solid {border};' if is_selected else 'border:1px solid #334155;'
-        cards.append(
-            f'<article style="{style}background:#111827;border-radius:12px;padding:10px;min-width:220px;flex:1 1 220px;max-width:320px">'
-            f'{media}'
-            f'<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-top:8px">'
-            f'<strong style="color:#f8fafc">{index:02d} · {html.escape(shot_id)}</strong>'
-            f'<span style="color:{border};font-size:11px;font-weight:700">{html.escape(state.title())}</span></div>'
-            f'<div style="color:#cbd5e1;font-size:12px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{html.escape(str(shot.get("scene", "Untitled scene")))}</div>'
-            f'<div style="color:#94a3b8;font-size:11px;margin-top:5px">{duration:.1f}s · {html.escape(cut)} · Review: {html.escape(review_rating)}</div>'
-            f'<div style="color:#e2e8f0;font-size:12px;margin-top:6px;min-height:30px">{html.escape(dialogue or "No spoken line")}</div>'
-            '</article>'
-        )
-    rendered = sum(str(item.get('status', '')).casefold() == 'rendered' for item in shots)
-    return (
-        '<div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:14px;font-family:system-ui,-apple-system,Segoe UI,sans-serif">'
-        '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px">'
-        '<strong style="font-size:16px;color:#f8fafc">Visual shot strip</strong>'
-        f'<span style="font-size:12px;color:#94a3b8">{rendered}/{len(shots)} rendered · {len(shots)} active shots</span></div>'
-        f'<div style="display:flex;flex-wrap:wrap;gap:10px">{"".join(cards)}</div>'
-        '<div style="font-size:11px;color:#64748b;margin-top:10px">Select a shot below to edit its direction, takes, voice, and camera recipe. Cards show saved storyboard or review evidence when available.</div>'
-        '</div>'
-    )
+        return render_shot_strip([], empty_message='No active shots yet. Build coverage in Story &amp; Queue.')
+    normalized = []
+    for shot in shots:
+        item = dict(shot)
+        item['thumbnail'] = _shot_strip_thumbnail(project, shot)
+        normalized.append(item)
+    return render_shot_strip(normalized, selected=selected)
 
 
 def episode_library(value=None):
