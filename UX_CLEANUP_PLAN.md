@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.26 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.27 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -354,6 +354,8 @@ Phase 1 is implemented in version 0.99.12. Version 0.99.26 continues Phase 2:
 - Creative tabs use Home, Create, Review, Characters, and Export language.
 - Manual refresh controls are hidden from the normal creative workflow and
   Home updates automatically.
+- Renderer diagnostics and per-shot preflight now check live system-memory
+  headroom and block only critically low availability before GPU work begins.
 
 The first Phase 2 slice is implemented:
 

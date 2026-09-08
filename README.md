@@ -1,4 +1,4 @@
-# Drama Studio 0.99.26
+# Drama Studio 0.99.27
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.26 continues the guided-workflow redesign. Home now shows one
+Version 0.99.27 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -357,12 +357,14 @@ Use **Create next episode from selected** to increment the episode number and ca
 the current series library forward without re-entering the template settings.
 Settings & diagnostics also includes **Local renderer readiness**. Use **Run system check**
 to verify the configured LTX runtime, Python environment, Wan2GP entrypoint, drama
-configuration, FFmpeg, and NVIDIA GPU probe before starting a long render. It checks
-the paths without loading the video model.
+configuration, FFmpeg, NVIDIA GPU probe, and available system memory before starting
+a long render. It checks the paths without loading the video model and blocks only
+when less than 1 GiB of system memory is available.
 
 Review also has a **Render preflight** for the selected shot. It checks the runtime,
 free disk space, saved direction, cast links, reference files, and dialogue speaker
-before GPU work begins. Blocked checks stop the render with a specific repair message.
+and current system-memory headroom before GPU work begins. Blocked checks stop the
+render with a specific repair message.
 Completed takes are inspected with the local FFprobe binary and retain measured
 duration, dimensions, codecs, file size, and audio presence in the episode record.
 Dialogue renders without an audio stream are marked as errors instead of being

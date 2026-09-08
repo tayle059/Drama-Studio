@@ -3057,8 +3057,16 @@ MARA follows him outside, holding the unopened envelope.'''
         rows, status = app.runtime_diagnostics()
         labels = {row[0] for row in rows}
         self.assertTrue({'LTX runtime folder', 'Python environment', 'Wan2GP entrypoint', 'Drama config', 'FFmpeg', 'FFprobe', 'GPU probe'} <= labels)
-        self.assertEqual(len(rows), 8)
+        self.assertEqual(len(rows), 9)
         self.assertRegex(status, r'Runtime (ready|needs setup)')
+
+    def test_runtime_diagnostics_blocks_critically_low_system_memory(self):
+        with patch.object(app, '_system_memory', return_value=(31548, 32060, 512)):
+            rows, status = app.runtime_diagnostics()
+        memory = next(row for row in rows if row[0] == 'System memory')
+        self.assertEqual(memory[1], 'Needs setup')
+        self.assertIn('512', memory[2])
+        self.assertIn('needs setup', status.lower())
 
     def test_shot_preflight_blocks_unassigned_dialogue_and_passes_ambient_shot(self):
         app.core.add_shot(self.project, 'ambient', 'Kitchen', 'reaction', 'Mara waits.')

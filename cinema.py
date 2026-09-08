@@ -39,6 +39,7 @@ from model_setup import inspect_paths, model_reference
 from PIL import Image, ImageDraw, ImageOps
 from presenters.home import render_home
 from repositories.episodes import EpisodeRepository
+from render_telemetry import _system_memory
 from ui.visibility import (
     ADVANCED_CREATE_FOCUSES,
     advanced_character_tools_style,
@@ -2039,6 +2040,19 @@ def runtime_diagnostics():
             add('GPU probe', result.returncode == 0 and bool(result.stdout.strip()), detail)
         except (OSError, subprocess.SubprocessError) as exc:
             add('GPU probe', False, exc)
+
+    _, system_total, system_available = _system_memory()
+    if system_available is None:
+        add('System memory', True, 'The operating system did not expose a memory snapshot; the renderer will sample during the job.')
+    else:
+        minimum_available = 1024
+        add(
+            'System memory',
+            system_available >= minimum_available,
+            f'{system_available:,} MiB available of {system_total:,} MiB; keep at least {minimum_available:,} MiB free before rendering'
+            if system_total
+            else f'{system_available:,} MiB available; keep at least {minimum_available:,} MiB free before rendering',
+        )
 
     ready = sum(row[1] == 'Ready' for row in checks)
     required = len(checks)
