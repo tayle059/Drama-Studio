@@ -1,4 +1,4 @@
-# Drama Studio 0.99.47
+# Drama Studio 0.99.48
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.47 continues the guided-workflow redesign. Home now shows one
+Version 0.99.48 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -43,6 +43,9 @@ cut gate.
 Export now enforces the third gate in both the interface and the adapter:
 **Export episode** appears only after the approved cut passes export preflight,
 and direct calls cannot bypass that checkpoint.
+
+Home now marks delivery ready only when the saved export still follows a clean,
+approved cut, so an older final file cannot mask a reopened Review checkpoint.
 
 Create also includes a compact story-package preview. The preview is rendered
 by the standalone `presenters/create.py` module so the same review surface can

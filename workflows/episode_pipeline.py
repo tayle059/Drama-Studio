@@ -80,6 +80,7 @@ def episode_stage_snapshot(
     cast_ready = bool(cast_style_material_ready and cast_style_approved)
     production_ready = bool(included_count and rendered_count == included_count)
     review_ready = bool(shot_count and not cut_issue_count and cut_approved)
+    export_ready = bool(exported and cut_approved and not cut_issue_count)
     stages = [
         (
             "Story",
@@ -93,7 +94,7 @@ def episode_stage_snapshot(
         ),
         ("Production", production_ready, f"{rendered_count}/{included_count} shots ready"),
         ("Review", review_ready, "Cut approved" if review_ready else f"{cut_issue_count} issue(s) to resolve"),
-        ("Export", bool(exported), "Delivery ready" if exported else "Waiting for approved cut"),
+        ("Export", export_ready, "Delivery ready" if export_ready else "Waiting for approved cut"),
     ]
 
     if not story_built:

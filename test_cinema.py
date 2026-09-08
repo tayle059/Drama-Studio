@@ -2748,6 +2748,28 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('REVIEW CHANGES', app.cast_style_card_html('test'))
         self.assertEqual(app._episode_stage_snapshot('test')['action'], 'Approve cast and style')
 
+    def test_home_does_not_mark_existing_export_ready_until_cut_is_approved(self):
+        app.core.add_shot(self.project, 'keep', 'Kitchen', 'reaction', 'She waits.')
+        path, episode = app.load('test')
+        source = path / 'rendered' / 'keep.mp4'
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(b'video')
+        episode['shots'][0].update(status='rendered', output_path='rendered/keep.mp4', review_rating='Keep')
+        final = path / 'exports' / 'keep-final.mp4'
+        final.parent.mkdir(parents=True, exist_ok=True)
+        final.write_bytes(b'final')
+        episode['exports'] = {'final_video': 'exports/keep-final.mp4'}
+        app.core.save_episode(path, episode)
+
+        snapshot = app._episode_stage_snapshot('test')
+        export_stage = snapshot['stages'][-1]
+        self.assertFalse(export_stage[1])
+        self.assertEqual(export_stage[2], 'Waiting for approved cut')
+
+        app.approve_cut('test')
+        snapshot = app._episode_stage_snapshot('test')
+        self.assertTrue(snapshot['stages'][-1][1])
+
     def test_guided_episode_generation_requires_approvals_and_uses_saved_defaults(self):
         with patch.object(app, '_guided_generation_readiness', return_value=(False, 'Approve cast & style first.', False)):
             with self.assertRaisesRegex(ValueError, 'Approve cast & style'):
