@@ -36,6 +36,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Uninstall Drama Studio.cmd') -D
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install Drama Studio.cmd') -Destination $stage
 if (Test-Path (Join-Path $source 'episodes')) { Copy-Item -LiteralPath (Join-Path $source 'episodes') -Destination $stage -Recurse }
 if (Test-Path (Join-Path $source 'outputs')) { Copy-Item -LiteralPath (Join-Path $source 'outputs') -Destination $stage -Recurse }
+if (Test-Path (Join-Path $source 'tools')) { Copy-Item -LiteralPath (Join-Path $source 'tools') -Destination $stage -Recurse }
 # Imported episodes can contain absolute references from the development folder.
 # Rewrite those references after copying so the ZIP works from any extracted location.
 $escapedSource = $source.Replace('\', '\\')
