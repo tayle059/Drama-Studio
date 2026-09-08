@@ -4,6 +4,7 @@ from presenters.characters import render_cast_style_card, render_character_board
 from presenters.create import render_story_package_card, render_story_package_preview
 from presenters.export import render_export_delivery_card
 from presenters.home import render_episode_cards, render_home
+from presenters.job import render_job_bar
 from presenters.review import render_review_issue_queue
 
 
@@ -151,6 +152,25 @@ class ExportPresenterTests(unittest.TestCase):
         self.assertIn('Approve the cut before delivery', render_export_delivery_card([], cut_approved=False))
         self.assertIn('Export the approved episode', render_export_delivery_card([], cut_approved=True))
         self.assertIn('latest YouTube package is saved', render_export_delivery_card([], cut_approved=True, final_filename='episode.mp4', final_exists=True))
+
+
+class JobPresenterTests(unittest.TestCase):
+    def test_job_bar_renders_working_progress_and_escapes_text(self):
+        html = render_job_bar({
+            'variant': 'working',
+            'title': 'Video <render>',
+            'detail': 'Scene & shot',
+            'percent': 42,
+            'state_label': 'Running',
+        })
+        self.assertIn('is-working', html)
+        self.assertIn('Video &lt;render&gt;', html)
+        self.assertIn('Scene &amp; shot', html)
+        self.assertIn('width:42%', html)
+
+    def test_job_bar_renders_warning_and_idle_states(self):
+        self.assertIn('Resume available', render_job_bar({'variant': 'warning', 'title': 'Restart recovery available', 'detail': 'Resume it.' , 'state_label': 'Resume available'}))
+        self.assertIn('AI production is ready', render_job_bar({'title': 'AI production is ready', 'detail': 'Create an episode to begin.'}))
 
 
 if __name__ == '__main__':

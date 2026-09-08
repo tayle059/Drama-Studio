@@ -41,6 +41,7 @@ from presenters.characters import render_cast_style_card, render_character_board
 from presenters.create import render_story_package_card, render_story_package_preview
 from presenters.export import render_export_delivery_card
 from presenters.home import render_episode_cards, render_home
+from presenters.job import render_job_bar
 from presenters.review import render_review_issue_queue
 from repositories.episodes import EpisodeRepository
 from render_telemetry import _system_memory
@@ -1633,17 +1634,11 @@ def shared_job_bar_html(value):
     """Show one persistent, plain-language status bar for all long AI work."""
     value = value or startup_episode_key()
     if not value:
-        return (
-            '<div class="studio-job-bar is-idle"><span class="job-dot"></span>'
-            '<div><strong>AI production is ready</strong><small>Create an episode to begin.</small></div></div>'
-        )
+        return render_job_bar({'title': 'AI production is ready', 'detail': 'Create an episode to begin.', 'state_label': 'Ready'})
     try:
         project, episode = load(value)
     except (OSError, ValueError, KeyError, TypeError):
-        return (
-            '<div class="studio-job-bar is-warning"><span class="job-dot"></span>'
-            '<div><strong>Episode needs attention</strong><small>Choose another episode or open diagnostics.</small></div></div>'
-        )
+        return render_job_bar({'variant': 'warning', 'title': 'Episode needs attention', 'detail': 'Choose another episode or open diagnostics.', 'state_label': 'Fix available'})
 
     runs = [item for item in (episode.get('batch_runs', []) or []) if isinstance(item, dict)]
     active_states = {'running', 'pausing', 'paused', 'stopping'}
@@ -1685,12 +1680,7 @@ def shared_job_bar_html(value):
         detail = f'Previous session ended during {stage.lower()}. Choose Resume after recovery checks.'
         if current:
             detail += f' Last item: {current}.'
-        return (
-            '<div class="studio-job-bar is-warning"><span class="job-dot"></span>'
-            '<div class="job-copy"><strong>Restart recovery available</strong>'
-            f'<small>{html.escape(detail[:220])}</small></div>'
-            '<span class="job-state">Resume available</span></div>'
-        )
+        return render_job_bar({'variant': 'warning', 'title': 'Restart recovery available', 'detail': detail, 'state_label': 'Resume available'})
     if active_run:
         raw_stage = str(active_run.get('stage', '') or active_run.get('kind', 'production')).replace('_', ' ').strip()
         stage = raw_stage.title() or 'Production'
@@ -1737,37 +1727,19 @@ def shared_job_bar_html(value):
                 detail += f' · {str(stage_record.get("message", ""))[:120]}'
         if current:
             detail += f' · {current}'
-        return (
-            '<div class="studio-job-bar is-working"><span class="job-dot"></span>'
-            f'<div class="job-copy"><strong>{html.escape(stage)}</strong><small>{html.escape(detail)}</small></div>'
-            f'<div class="job-meter"><span style="width:{max(4, min(100, percent))}%"></span></div>'
-            f'<span class="job-state">{html.escape(state)}</span></div>'
-        )
+        return render_job_bar({'variant': 'working', 'title': stage, 'detail': detail, 'percent': percent, 'state_label': state})
     if active_job:
         kind = str(active_job.get('kind', 'AI task') or 'AI task').replace('_', ' ').title()
         detail = str(active_job.get('message', '') or 'The current AI task is running locally.')
-        return (
-            '<div class="studio-job-bar is-working"><span class="job-dot"></span>'
-            f'<div class="job-copy"><strong>{html.escape(kind)}</strong><small>{html.escape(detail)}</small></div>'
-            '<div class="job-meter"><span style="width:18%"></span></div><span class="job-state">Working</span></div>'
-        )
+        return render_job_bar({'variant': 'working', 'title': kind, 'detail': detail, 'percent': 18, 'state_label': 'Working'})
 
     latest_run = runs[-1] if runs else None
     if latest_run and str(latest_run.get('status', '') or '').casefold() in {'failed', 'interrupted'}:
         message = str(latest_run.get('error', '') or latest_run.get('message', '') or 'Open diagnostics for the recovery action.')
         resumable = str(latest_run.get('kind', '') or '').casefold() == 'production_pipeline' and bool(latest_run.get('settings'))
         state = 'Resume available' if resumable else 'Fix available'
-        return (
-            '<div class="studio-job-bar is-warning"><span class="job-dot"></span>'
-            '<div class="job-copy"><strong>Production needs attention</strong>'
-            f'<small>{html.escape(message[:180])}</small></div><span class="job-state">{state}</span></div>'
-        )
-    return (
-        '<div class="studio-job-bar is-idle"><span class="job-dot"></span>'
-        '<div class="job-copy"><strong>AI production is idle</strong>'
-        '<small>Your episode is saved. Use the highlighted next action when you are ready.</small></div>'
-        '<span class="job-state">Ready</span></div>'
-    )
+        return render_job_bar({'variant': 'warning', 'title': 'Production needs attention', 'detail': message, 'state_label': state})
+    return render_job_bar({'title': 'AI production is idle', 'detail': 'Your episode is saved. Use the highlighted next action when you are ready.', 'state_label': 'Ready'})
 
 
 def _shot_strip_thumbnail(project, shot):
