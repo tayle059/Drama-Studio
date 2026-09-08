@@ -75,18 +75,19 @@ def build_create_guidance(
             info='Optional local visual checks after rendering.',
             visible=False,
         )
-    advanced_tools_toggle = gr.Checkbox(
-        label='Show all advanced tools',
-        value=False,
-        info='Open every technical Create inspector at once. For a smaller view, choose one Advanced focus below.',
-    )
-    advanced_create_focus = gr.Dropdown(
-        list(ADVANCED_CREATE_FOCUSES),
-        value='None',
-        label='Advanced focus',
-        info='Open one stage-specific inspector without exposing the rest of Create.',
-    )
-    advanced_tools_style = gr.HTML(value=advanced_create_focus_style(False, 'None'))
+    with gr.Accordion('Advanced tools', open=False):
+        advanced_tools_toggle = gr.Checkbox(
+            label='Show all advanced tools',
+            value=False,
+            info='Open every technical Create inspector at once. For a smaller view, choose one Advanced focus below.',
+        )
+        advanced_create_focus = gr.Dropdown(
+            list(ADVANCED_CREATE_FOCUSES),
+            value='None',
+            label='Advanced focus',
+            info='Open one stage-specific inspector without exposing the rest of Create.',
+        )
+        advanced_tools_style = gr.HTML(value=advanced_create_focus_style(False, 'None'))
     return {
         'plan_premise': plan_premise,
         'plan_target': plan_target,

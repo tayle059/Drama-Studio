@@ -348,7 +348,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.53 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.54 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -521,6 +521,9 @@ The first code-separation slice is now implemented:
   a focused regression test.
 - `ui/create.py` constructs the guided Create header and approval actions;
   advanced controls stay in the adapter until their own boundary is tested.
+- Create's technical focus selector now sits inside one collapsed **Advanced
+  tools** panel, keeping the default story screen to its creative inputs and
+  next action.
 - The Home episode slate is also rendered in `presenters/home.py` from
   repository rows, keeping card layout out of the monolithic UI module.
 - The shared production stage order and completed-stage counting also live in
