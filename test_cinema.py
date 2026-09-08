@@ -1035,6 +1035,8 @@ class CinemaTests(unittest.TestCase):
 
         button = app.export_action_state('test')
         self.assertFalse(button.visible)
+        review_button = app.export_review_state('test')
+        self.assertTrue(review_button.visible)
         with self.assertRaisesRegex(ValueError, 'Approve the cut'):
             app.export('test')
 
@@ -1042,6 +1044,12 @@ class CinemaTests(unittest.TestCase):
         button = app.export_action_state('test')
         self.assertTrue(button.visible)
         self.assertTrue(button.interactive)
+        review_button = app.export_review_state('test')
+        self.assertFalse(review_button.visible)
+
+        source.unlink()
+        self.assertFalse(app.export_action_state('test').visible)
+        self.assertTrue(app.export_review_state('test').visible)
 
     def test_export_action_creates_backup_and_delivery_package(self):
         app.core.add_shot(self.project, 'first', 'Kitchen', 'reaction', 'Wait.')

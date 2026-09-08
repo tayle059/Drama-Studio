@@ -8382,6 +8382,26 @@ def export_action_state(value):
     )
 
 
+def export_review_state(value):
+    """Offer one route back to Review while delivery is still gated."""
+    value = value or startup_episode_key()
+    if not value:
+        return gr.Button(value='Open Review', variant='primary', visible=False, interactive=False)
+    try:
+        _, episode = load(value)
+        _, cut_approved = _cut_approval(episode)
+        _, preflight_status = export_preflight(value)
+    except (OSError, ValueError, KeyError, TypeError):
+        return gr.Button(value='Open Review', variant='primary', visible=False, interactive=False)
+    actionable = bool(not cut_approved or preflight_status.startswith('Export preflight blocked'))
+    return gr.Button(
+        value='Open Review',
+        variant='primary',
+        visible=actionable,
+        interactive=actionable,
+    )
+
+
 def export_delivery_card_html(value):
     """Render the single delivery decision shown on the default Export view."""
     value = value or startup_episode_key()
@@ -9205,6 +9225,7 @@ def build_ui():
                 gr.Markdown('Select a character to load and edit their reference board, appearance, and voice direction. Renaming preserves their links to shots.')
             with gr.Tab('Export', id='export'):
                 export_delivery_card = gr.HTML(value=export_delivery_card_html(startup_value))
+                export_review_button = gr.Button('Open Review', variant='primary', visible=False, interactive=False)
                 export_tools_toggle = gr.Checkbox(label='Show advanced export tools', value=False, info='Open the timeline editor, recovery controls, render settings, audio bed, and detailed preflight results.')
                 export_tools_style = gr.HTML(value=advanced_export_tools_style(False))
                 summary = gr.Textbox(label='Episode progress', lines=7, interactive=False)
@@ -9411,6 +9432,12 @@ def build_ui():
             queue=False,
             show_progress='hidden',
         )
+        export_review_button.click(
+            lambda: gr.Tabs(selected='review'),
+            outputs=main_tabs,
+            queue=False,
+            show_progress='hidden',
+        )
         sample_episode_button.click(
             open_sample_episode,
             outputs=[project, sample_episode_status, main_tabs, sample_preview_video],
@@ -9435,6 +9462,7 @@ def build_ui():
         ui_refresh_timer.tick(cut_approval_status_text, project, cut_approval_status, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(export_delivery_card_html, project, export_delivery_card, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(export_action_state, project, assemble, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(export_review_state, project, export_review_button, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         system_check_button.click(runtime_diagnostics, outputs=runtime_outputs).then(
             run_provider_benchmark,
@@ -9477,6 +9505,7 @@ def build_ui():
         app.load(lambda: cut_approval_status_text(startup_episode_key()), outputs=cut_approval_status)
         app.load(lambda: export_delivery_card_html(startup_episode_key()), outputs=export_delivery_card)
         app.load(lambda: export_action_state(startup_episode_key()), outputs=assemble)
+        app.load(lambda: export_review_state(startup_episode_key()), outputs=export_review_button)
         app.load(lambda: ai_cut_plan_state(startup_episode_key()), outputs=[ai_cut_table, ai_cut_status, ai_cut_summary])
         app.load(lambda: scene_filter_options(startup_episode_key(), ALL_SCENES), outputs=batch_scene)
         app.load(lambda: scene_filter_options(startup_episode_key(), ALL_SCENES), outputs=production_scene)
@@ -9530,6 +9559,7 @@ def build_ui():
         project.change(cut_approval_status_text, project, cut_approval_status, queue=False, show_progress='hidden')
         project.change(export_delivery_card_html, project, export_delivery_card, queue=False, show_progress='hidden')
         project.change(export_action_state, project, assemble, queue=False, show_progress='hidden')
+        project.change(export_review_state, project, export_review_button, queue=False, show_progress='hidden')
         advanced_tools_toggle.change(advanced_create_tools_visibility, [advanced_tools_toggle, advanced_create_focus], [advanced_tools_style, create_advanced_column], queue=False, show_progress='hidden')
         advanced_create_focus.change(advanced_create_tools_visibility, [advanced_tools_toggle, advanced_create_focus], [advanced_tools_style, create_advanced_column], queue=False, show_progress='hidden')
         character_tools_toggle.change(advanced_character_tools_visibility, character_tools_toggle, [character_tools_style, character_advanced_column], queue=False, show_progress='hidden')
@@ -9696,7 +9726,7 @@ def build_ui():
             guard(approve_cut),
             project,
             [review_issue_queue, cut_approval_status],
-        ).then(cut_approval_state, project, approve_cut_button).then(export_action_state, project, assemble).then(review_issue_choices, project, review_issue_selector).then(home_view, project, home_outputs).then(workflow_map, project, workflow_outputs).then(
+        ).then(cut_approval_state, project, approve_cut_button).then(export_action_state, project, assemble).then(export_review_state, project, export_review_button).then(review_issue_choices, project, review_issue_selector).then(home_view, project, home_outputs).then(workflow_map, project, workflow_outputs).then(
             workflow_canvas_html, project, workflow_canvas
         )
         resolve_review_issue_button.click(
@@ -9871,7 +9901,7 @@ def build_ui():
             queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]
         ).then(export_preflight, project, [export_preflight_table, export_preflight_status]
         ).then(dashboard, project, dashboard_outputs)
-        assemble.click(guard(export), [project, export_profile, export_subtitles], [final, download, status]).then(delivery_manifest_state, project, [manifest_file, manifest_status]).then(edit_list_state, project, [edit_list_file, edit_list_status]).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]).then(latest_backup_state, project, [backup_file, backup_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(export_delivery_card_html, project, export_delivery_card).then(export_action_state, project, assemble).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
+        assemble.click(guard(export), [project, export_profile, export_subtitles], [final, download, status]).then(delivery_manifest_state, project, [manifest_file, manifest_status]).then(edit_list_state, project, [edit_list_file, edit_list_status]).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]).then(latest_backup_state, project, [backup_file, backup_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(export_delivery_card_html, project, export_delivery_card).then(export_action_state, project, assemble).then(export_review_state, project, export_review_button).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
         delivery_package_button.click(guard(export_delivery_package), project, [delivery_package_file, delivery_package_status])
         production_stop_button.click(request_batch_cancel, outputs=production_status)
         production_pause_button.click(request_batch_pause, outputs=production_status)

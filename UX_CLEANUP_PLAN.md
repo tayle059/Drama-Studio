@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.48 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.49 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -382,6 +382,8 @@ The first Phase 2 slice is implemented:
   preflight; direct adapter calls enforce the same gate.
 - Home's delivery stage requires the saved export to follow a clean approved
   cut, so stale media cannot hide a reopened Review checkpoint.
+- Export offers one contextual **Open Review** primary action while delivery
+  is gated, then swaps it for **Export episode** after approval and preflight.
 
 The second approval slice is now in the working tree:
 
