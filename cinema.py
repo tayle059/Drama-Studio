@@ -1142,6 +1142,153 @@ def cast_style_card_html(value):
     )
 
 
+def cast_style_workspace_html(value):
+    """Render the default Characters board as identity, voice, and continuity cards."""
+    value = value or startup_episode_key()
+    if not value:
+        return (
+            '<section class="cast-board cast-board-empty">'
+            '<div class="cast-board-kicker">CHARACTER BUILDER</div>'
+            '<h3>Create an episode to build the cast</h3>'
+            '<p>Character references, voices, locations, and props will stay together here.</p>'
+            '</section>'
+        )
+    project, episode = load(value)
+    characters = episode.get('characters', {}) if isinstance(episode.get('characters', {}), dict) else {}
+    active_shots = [
+        item for item in (episode.get('shots', []) or [])
+        if isinstance(item, dict) and not item.get('archived', False)
+    ]
+    assets = episode.get('continuity_assets', {}) if isinstance(episode.get('continuity_assets', {}), dict) else {}
+    locations = assets.get('locations', {}) if isinstance(assets.get('locations', {}), dict) else {}
+    props = assets.get('props', {}) if isinstance(assets.get('props', {}), dict) else {}
+    voices = episode.get('voices', {}) if isinstance(episode.get('voices', {}), dict) else {}
+
+    def references_for(character):
+        raw = character.get('reference_images', []) or []
+        if isinstance(raw, str):
+            raw = [raw]
+        primary = str(character.get('reference_image', '') or '').strip()
+        values = [primary, *[str(item).strip() for item in raw]]
+        result = []
+        seen = set()
+        for item in values:
+            if not item or item in seen:
+                continue
+            candidate = Path(item).expanduser()
+            if not candidate.is_absolute():
+                candidate = project / candidate
+            if candidate.is_file():
+                result.append(candidate)
+                seen.add(item)
+        return result
+
+    def asset_label(records, key):
+        record = records.get(key, {}) if isinstance(records, dict) else {}
+        return str(record.get('name', key) if isinstance(record, dict) else key)
+
+    cards = []
+    for key, character in sorted(characters.items(), key=lambda item: str(item[1].get('name', item[0])).casefold() if isinstance(item[1], dict) else item[0]):
+        if not isinstance(character, dict):
+            continue
+        name = str(character.get('name', key) or key).strip() or key
+        refs = references_for(character)
+        thumb = _shot_strip_thumbnail(project, {'storyboard_path': str(refs[0])}) if refs else ''
+        linked = [shot for shot in active_shots if str(key) in _character_ids(shot.get('character_ids'))]
+        scene_names = list(dict.fromkeys(str(shot.get('scene', '') or 'Untitled scene') for shot in linked))
+        location_names = list(dict.fromkeys(
+            asset_label(locations, str(shot.get('location_asset_id', '') or '').strip())
+            for shot in linked if str(shot.get('location_asset_id', '') or '').strip()
+        ))
+        prop_names = list(dict.fromkeys(
+            asset_label(props, str(prop_id).strip())
+            for shot in linked for prop_id in (shot.get('prop_asset_ids', []) or []) if str(prop_id).strip()
+        ))
+        voice_record = voices.get(key, {}) if isinstance(voices.get(key, {}), dict) else {}
+        voice_path = str(character.get('voice_audio_path', '') or voice_record.get('path', '') or '').strip()
+        voice_file = _episode_asset_path(project, voice_path) if voice_path else None
+        voice_state = 'Sample saved' if voice_file is not None and voice_file.is_file() else ('Direction saved' if str(character.get('voice_description', '') or '').strip() else 'Needs direction')
+        identity_state = 'Reference ready' if refs else 'Reference needed'
+        media = (
+            f'<img class="cast-card-portrait" src="{thumb}" alt="{html.escape(name)} reference" />'
+            if thumb else '<div class="cast-card-portrait cast-card-placeholder">No reference yet</div>'
+        )
+        description = str(character.get('description', '') or '').strip() or 'Add appearance and wardrobe direction.'
+        voice_direction = str(character.get('voice_description', '') or '').strip() or 'Add voice and performance direction.'
+        location_text = ', '.join(location_names[:3]) if location_names else 'No linked locations yet'
+        prop_text = ', '.join(prop_names[:3]) if prop_names else 'No linked props yet'
+        cards.append(
+            '<article class="cast-card">'
+            f'<div class="cast-card-media">{media}</div>'
+            '<div class="cast-card-body">'
+            f'<div class="cast-card-title"><div><h4>{html.escape(name)}</h4><span>{html.escape(str(key))}</span></div>'
+            f'<b class="cast-card-badge {"is-ready" if refs else "is-missing"}">{html.escape(identity_state)}</b></div>'
+            f'<p class="cast-card-description">{html.escape(description[:300])}</p>'
+            f'<div class="cast-card-field"><span>VOICE · {html.escape(voice_state.upper())}</span><p>{html.escape(voice_direction[:220])}</p></div>'
+            f'<div class="cast-card-field"><span>CONTINUITY</span><p>{len(linked)} active shot(s) · {len(scene_names)} scene(s)</p>'
+            f'<small>Locations: {html.escape(location_text)}<br>Props: {html.escape(prop_text)}</small></div>'
+            '</div></article>'
+        )
+    if not cards:
+        cards_html = '<div class="cast-board-empty-inline">No characters saved yet. Build the story package or add a character below.</div>'
+    else:
+        cards_html = ''.join(cards)
+
+    def world_cards(records, label):
+        result = []
+        for key, record in sorted(records.items(), key=lambda item: str(item[1].get('name', item[0])).casefold() if isinstance(item[1], dict) else item[0]):
+            if not isinstance(record, dict):
+                continue
+            use_count = sum(
+                1 for shot in active_shots
+                if (
+                    (label == 'Location' and str(shot.get('location_asset_id', '') or '').strip() == str(key))
+                    or (label == 'Prop' and str(key) in {str(item).strip() for item in (shot.get('prop_asset_ids', []) or [])})
+                )
+            )
+            refs = record.get('reference_images', []) or []
+            if isinstance(refs, str):
+                refs = [refs]
+            desc = str(record.get('description', '') or '').strip() or 'No description saved.'
+            notes = str(record.get('continuity_notes', '') or '').strip() or 'No continuity note saved.'
+            result.append(
+                '<article class="world-card">'
+                f'<div class="world-card-label">{html.escape(label.upper())}</div>'
+                f'<h4>{html.escape(str(record.get("name", key)))}</h4>'
+                f'<p>{html.escape(desc[:180])}</p>'
+                f'<small>{len(refs)} reference(s) · used in {use_count} active shot(s)<br>{html.escape(notes[:180])}</small>'
+                '</article>'
+            )
+        return ''.join(result)
+
+    world_html = world_cards(locations, 'Location') + world_cards(props, 'Prop')
+    if not world_html:
+        world_html = '<div class="cast-board-empty-inline">No locations or props saved yet. Add them in Advanced tools when the story needs recurring continuity.</div>'
+    bible = episode.get('visual_bible', {}) if isinstance(episode.get('visual_bible', {}), dict) else {}
+    bible_fields = (
+        ('Tone', bible.get('tone', '')),
+        ('Palette', bible.get('palette', '')),
+        ('Camera', bible.get('camera_language', '')),
+        ('Rules', bible.get('continuity_rules', '')),
+    )
+    bible_html = ''.join(
+        f'<div class="look-field"><span>{html.escape(label.upper())}</span><p>{html.escape(str(text or "Not set")[:180])}</p></div>'
+        for label, text in bible_fields
+    )
+    return (
+        '<section class="cast-board">'
+        '<div class="cast-board-heading"><div><div class="cast-board-kicker">CHARACTER BUILDER</div>'
+        '<h3>Identity, voice, and continuity</h3><p>Review the pieces that must stay consistent before you approve the cast and style.</p></div>'
+        f'<span class="cast-board-count">{len(cards)} character(s) · {len(locations)} location(s) · {len(props)} prop(s)</span></div>'
+        f'<div class="cast-card-grid">{cards_html}</div>'
+        '<div class="cast-board-subheading"><div><span>WORLD CONTINUITY</span><h4>Places and story objects used by the cast</h4></div></div>'
+        f'<div class="world-card-grid">{world_html}</div>'
+        '<div class="cast-board-subheading"><div><span>VISUAL LANGUAGE</span><h4>Shared direction for every character and scene</h4></div></div>'
+        f'<div class="look-field-grid">{bible_html}</div>'
+        '</section>'
+    )
+
+
 def approve_cast_style(value):
     """Record the second approval gate after cast and look review."""
     if not value:
@@ -8419,7 +8566,8 @@ def build_ui():
     .story-package-card {padding:18px 20px;border:1px solid #334155;border-radius:14px;background:#111827;color:#e2e8f0;margin:8px 0}.story-package-card span {font-size:10px;font-weight:800;letter-spacing:.11em;color:#94a3b8}.story-package-card h3 {font-size:17px;margin:5px 0;color:#f8fafc}.story-package-card p {font-size:12px;color:#94a3b8;margin:0}.story-package-card.is-review {border-color:#a16207;background:#211b10}.story-package-card.is-review span {color:#fbbf24}.story-package-card.is-approved {border-color:#166534;background:#10251a}.story-package-card.is-approved span {color:#86efac}
     .story-package-preview {padding:18px 20px;border:1px solid #334155;border-radius:14px;background:#0f172a;color:#e2e8f0;margin:10px 0}.story-package-preview.is-empty {color:#94a3b8}.story-preview-heading {display:flex;align-items:flex-end;justify-content:space-between;gap:16px}.story-preview-heading span,.story-preview-block span {font-size:10px;font-weight:800;letter-spacing:.11em;color:#fbbf24}.story-preview-heading h3 {font-size:17px;margin:4px 0 0;color:#f8fafc}.story-preview-heading p {font-size:12px;color:#94a3b8;margin:0}.story-preview-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.story-preview-block {padding:12px;border:1px solid #29364b;border-radius:10px;background:#111827}.story-preview-block strong {display:block;font-size:14px;color:#e2e8f0;margin-top:3px}.story-preview-block ul {margin:8px 0 0;padding-left:17px;color:#cbd5e1;font-size:12px;line-height:1.45}.story-preview-block li+li {margin-top:4px}.story-preview-block li::marker {color:#64748b}
     @media(max-width:800px){.story-preview-grid{grid-template-columns:1fr}.story-preview-heading{display:block}.story-preview-heading p{margin-top:5px}}
-    @media(max-width:800px){.home-stage-rail{grid-template-columns:1fr 1fr}.home-stage:last-child{grid-column:1/-1}.studio-job-bar .job-meter{display:none}}'''
+    @media(max-width:800px){.home-stage-rail{grid-template-columns:1fr 1fr}.home-stage:last-child{grid-column:1/-1}.studio-job-bar .job-meter{display:none}}
+    .cast-board {padding:18px 20px;border:1px solid #334155;border-radius:16px;background:#0f172a;color:#e2e8f0;margin:10px 0 16px}.cast-board-heading,.cast-board-subheading,.cast-card-title {display:flex;align-items:flex-start;justify-content:space-between;gap:14px}.cast-board-kicker,.cast-board-subheading span,.world-card-label,.cast-card-field>span {font-size:10px;font-weight:800;letter-spacing:.11em;color:#fbbf24}.cast-board h3 {font-size:20px;margin:4px 0;color:#f8fafc}.cast-board-heading p {font-size:12px;color:#94a3b8;margin:0}.cast-board-count {font-size:11px;color:#94a3b8;white-space:nowrap}.cast-card-grid,.world-card-grid,.look-field-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:14px}.cast-card {display:grid;grid-template-columns:92px 1fr;gap:12px;border:1px solid #29364b;border-radius:12px;background:#111827;padding:10px}.cast-card-media {min-height:92px}.cast-card-portrait {width:92px;height:112px;object-fit:cover;border-radius:9px;background:#0b1220}.cast-card-placeholder {display:grid;place-items:center;text-align:center;padding:8px;color:#64748b;font-size:11px;border:1px dashed #475569}.cast-card-body {min-width:0}.cast-card-title h4,.world-card h4,.cast-board-subheading h4 {font-size:14px;color:#f8fafc;margin:0}.cast-card-title span {font-size:10px;color:#64748b}.cast-card-badge {font-size:9px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}.cast-card-badge.is-ready {color:#86efac}.cast-card-badge.is-missing {color:#fb7185}.cast-card-description {font-size:11px;line-height:1.4;color:#cbd5e1;margin:9px 0}.cast-card-field {border-top:1px solid #29364b;padding-top:7px;margin-top:7px}.cast-card-field p {font-size:11px;line-height:1.35;color:#cbd5e1;margin:4px 0 0}.cast-card-field small,.world-card small {font-size:10px;line-height:1.4;color:#94a3b8}.cast-board-subheading {border-top:1px solid #29364b;margin-top:18px;padding-top:14px}.cast-board-subheading h4 {margin-top:4px}.world-card,.look-field {border:1px solid #29364b;border-radius:10px;background:#111827;padding:12px}.world-card p,.look-field p {font-size:11px;line-height:1.4;color:#cbd5e1;margin:6px 0}.look-field-grid {grid-template-columns:repeat(4,minmax(0,1fr))}.cast-board-empty,.cast-board-empty-inline {color:#94a3b8}.cast-board-empty-inline {padding:14px;border:1px dashed #475569;border-radius:10px;font-size:12px}.cast-board-empty h3 {margin-top:5px}.cast-board-empty p {font-size:12px;margin:6px 0 0}@media(max-width:800px){.cast-board-heading,.cast-board-subheading,.cast-card-title{display:block}.cast-board-count{display:block;margin-top:8px}.cast-card{grid-template-columns:76px 1fr}.cast-card-portrait{width:76px;height:96px}.look-field-grid{grid-template-columns:1fr 1fr}}'''
     theme = gr.themes.Soft(primary_hue='amber', neutral_hue='slate')
     with gr.Blocks(title='Drama Studio • Personal cinema', theme=theme, css=css) as app:
         active = gr.State(None)
@@ -8798,6 +8946,7 @@ def build_ui():
             with gr.Tab('Characters', id='characters'):
                 gr.Markdown('## Approve the cast and style\nReview the identity cards, voice direction, references, and visual language before spending render time.')
                 cast_style_card = gr.HTML(value=startup_cast_style)
+                cast_style_workspace = gr.HTML(value=cast_style_workspace_html(startup_value))
                 with gr.Row():
                     approve_cast_style_button = gr.Button('Approve cast & style', variant='primary', scale=1)
                     cast_style_approval_status = gr.Textbox(label='Next step', value='Complete the cast and style setup, then approve it.', interactive=False, scale=3)
@@ -9070,6 +9219,7 @@ def build_ui():
         ui_refresh_timer.tick(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(cast_style_workspace_html, project, cast_style_workspace, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         system_check_button.click(runtime_diagnostics, outputs=runtime_outputs).then(
             run_provider_benchmark,
@@ -9126,6 +9276,7 @@ def build_ui():
         app.load(lambda: revision_choices(startup_episode_key()), outputs=revision_selector)
         app.load(lambda: load_visual_bible(startup_episode_key()), outputs=[bible_tone, bible_palette, bible_camera, bible_continuity])
         app.load(lambda: continuity_asset_rows(startup_episode_key()), outputs=[continuity_table, continuity_status])
+        app.load(lambda: cast_style_workspace_html(startup_episode_key()), outputs=cast_style_workspace)
         app.load(lambda: continuity_asset_choices(startup_episode_key(), 'Location'), outputs=location_asset)
         app.load(lambda: continuity_asset_choices(startup_episode_key(), 'Prop'), outputs=prop_assets)
         app.load(lambda: continuity_asset_state(startup_episode_key(), startup_shot_key()), outputs=[location_asset, prop_assets, continuity_apply_status])
@@ -9142,6 +9293,7 @@ def build_ui():
         project.change(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
         project.change(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
         project.change(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
+        project.change(cast_style_workspace_html, project, cast_style_workspace, queue=False, show_progress='hidden')
         project.change(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         project.change(guided_generation_options_state, project, guided_generation_options_outputs, queue=False, show_progress='hidden')
         advanced_tools_toggle.change(advanced_create_tools_style, advanced_tools_toggle, advanced_tools_style, queue=False, show_progress='hidden')
@@ -9243,21 +9395,21 @@ def build_ui():
         ai_draft_pause_button.click(request_batch_pause, outputs=ai_draft_batch_status)
         ai_draft_resume_button.click(request_batch_resume, outputs=ai_draft_batch_status)
         ai_draft_cancel_button.click(request_batch_cancel, outputs=ai_draft_batch_status)
-        save_bible_button.click(guard(save_visual_bible), [project, bible_tone, bible_palette, bible_camera, bible_continuity], bible_status)
+        save_bible_button.click(guard(save_visual_bible), [project, bible_tone, bible_palette, bible_camera, bible_continuity], bible_status).then(cast_style_workspace_html, project, cast_style_workspace)
         continuity_kind.change(continuity_asset_choices, [project, continuity_kind, continuity_selected], continuity_selected)
         continuity_selected.change(load_continuity_asset, [project, continuity_kind, continuity_selected], [continuity_name, continuity_description, continuity_notes, continuity_gallery, continuity_status])
         continuity_save_button.click(
             guard(save_continuity_asset),
             [project, continuity_kind, continuity_selected, continuity_name, continuity_description, continuity_notes, continuity_upload],
             continuity_asset_save_outputs,
-        ).then(lambda value: continuity_asset_choices(value, 'Location'), project, location_asset).then(lambda value: continuity_asset_choices(value, 'Prop'), project, prop_assets)
+        ).then(lambda value: continuity_asset_choices(value, 'Location'), project, location_asset).then(lambda value: continuity_asset_choices(value, 'Prop'), project, prop_assets).then(cast_style_workspace_html, project, cast_style_workspace)
         continuity_save_button.click(scene_continuity_rows, project, scene_continuity_outputs).then(scene_continuity_choices, project, scene_continuity_scene)
         scene_continuity_scene.change(scene_continuity_state, [project, scene_continuity_scene], [scene_continuity_location, scene_continuity_props, scene_continuity_status])
         scene_continuity_apply_button.click(
             guard(apply_scene_continuity_assets),
             [project, scene_continuity_scene, scene_continuity_location, scene_continuity_props],
             scene_continuity_outputs,
-        ).then(lambda value: scene_continuity_choices(value), project, scene_continuity_scene).then(lambda value, scene: scene_continuity_state(value, scene), [project, scene_continuity_scene], [scene_continuity_location, scene_continuity_props, scene_continuity_status]).then(guard(board), [project, selected], board_outputs)
+        ).then(lambda value: scene_continuity_choices(value), project, scene_continuity_scene).then(lambda value, scene: scene_continuity_state(value, scene), [project, scene_continuity_scene], [scene_continuity_location, scene_continuity_props, scene_continuity_status]).then(cast_style_workspace_html, project, cast_style_workspace).then(guard(board), [project, selected], board_outputs)
         draft_screenplay_queue_button.click(guard(draft_script_queue), [project, queue_coverage], [status, queue_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         plan_button.click(guard(create_story_plan), [project, plan_premise, plan_target], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         ai_plan_button.click(guard(draft_story_plan_with_ai), [project, plan_premise, plan_target, lmstudio_endpoint, lmstudio_model], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
@@ -9299,7 +9451,7 @@ def build_ui():
             guard(approve_cast_style),
             project,
             [cast_style_card, cast_style_approval_status],
-        ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
+        ).then(cast_style_workspace_html, project, cast_style_workspace).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
             guided_generation_state, project, guided_generation_outputs
         ).then(guided_generation_options_state, project, guided_generation_options_outputs)
         ai_queue_button.click(guard(draft_queue_with_ai), [project, lmstudio_endpoint, lmstudio_model], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
@@ -9351,7 +9503,7 @@ def build_ui():
         load_queue_button.click(guard(open_queue_shot), [project, queue_shot], [status, selected]).then(storyboard_state, [project, selected], [shot_storyboard_frame, shot_storyboard_status])
         render_next_button.click(generate_next_live, project, [player, status], concurrency_limit=1).then(guard(board), [project, selected], board_outputs).then(guard(take_choices), [project, selected], takes).then(take_review_state, [project, selected, takes], [take_rating, take_review_notes])
         render_all_button.click(generate_all_live, [project, batch_scope, batch_scene], [player, status], concurrency_limit=1).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(batch_history, project, [batch_history_table, batch_history_status]).then(guard(take_choices), [project, selected], takes).then(take_review_state, [project, selected, takes], [take_rating, take_review_notes]).then(guard(build_storyboard), project, [storyboard, storyboard_status]).then(guard(build_cut_timeline), project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs)
-        cast_save.click(guard(save_cast), [project, cast_name, appearance, voice, cast_image, cast_selected, cast_voice_id, cast_extra_images], [status, cast_gallery]).then(guard(board), [project, selected], board_outputs)
+        cast_save.click(guard(save_cast), [project, cast_name, appearance, voice, cast_image, cast_selected, cast_voice_id, cast_extra_images], [status, cast_gallery]).then(guard(board), [project, selected], board_outputs).then(cast_style_workspace_html, project, cast_style_workspace)
         cast_selected.change(guard(load_cast), [project, cast_selected], [cast_name, appearance, voice, cast_image, cast_voice_id, cast_gallery])
         cast_ai_button.click(
             guard(extract_cast_with_ai),

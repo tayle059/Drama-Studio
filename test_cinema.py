@@ -2433,6 +2433,30 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('Resume available', bar)
         self.assertIn('video render', bar.lower())
 
+    def test_cast_style_workspace_groups_identity_voice_and_world(self):
+        reference = self.root / 'mara.png'
+        Image.new('RGB', (96, 96), '#d97706').save(reference)
+        app.save_cast('test', 'Mara', 'Adult woman in a green sweater.', 'Quiet, restrained American voice.', str(reference), voice_id='voice-mara')
+        app.save_visual_bible('test', 'Grounded family drama', 'Warm amber practicals', 'Patient medium shots', 'The green sweater and unopened letter remain consistent.')
+        app.core.add_continuity_asset(
+            self.project, 'Location', 'kitchen', "Mara's kitchen", 'Narrow galley kitchen.', 'Green mug stays frame right.'
+        )
+        app.core.add_continuity_asset(
+            self.project, 'Prop', 'letter', 'Unopened letter', 'Cream envelope with a blue stamp.', 'Do not open until the reveal.'
+        )
+        app.core.add_shot(
+            self.project, 'first', 'Kitchen', 'dialogue', 'Mara waits beside the table.',
+            character_ids=['mara'], speaker_id='mara', location_asset_id='kitchen', prop_asset_ids=['letter'], dialogue='I kept it.'
+        )
+        board = app.cast_style_workspace_html('test')
+        self.assertIn('CHARACTER BUILDER', board)
+        self.assertIn('Mara', board)
+        self.assertIn('DIRECTION SAVED', board)
+        self.assertIn("Mara&#x27;s kitchen", board)
+        self.assertIn('Unopened letter', board)
+        self.assertIn('1 active shot(s)', board)
+        self.assertIn('VISUAL LANGUAGE', board)
+
     def test_story_package_resume_reuses_completed_saved_stages(self):
         premise = 'A secret arrives at the wrong door.'
         app.core.create_story_plan('test', premise, 60)
