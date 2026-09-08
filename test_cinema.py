@@ -577,6 +577,37 @@ class CinemaTests(unittest.TestCase):
         self.assertEqual(run['stage_results']['video_render']['status'], 'completed')
         self.assertFalse(app.LOCK.locked())
 
+    def test_supervised_pipeline_can_run_visual_review_before_export(self):
+        app.core.add_shot(self.project, 'scene', 'Kitchen', 'establishing', 'Open on the table.')
+
+        def fake_render(value, scope):
+            yield None, 'Batch complete · 1 shot rendered in 0m 01s.'
+
+        def fake_reviews(*args):
+            yield [], 'Visual review pass complete · 1 shot reviewed in 0m 01s.'
+
+        with patch.object(app, 'queue_preflight', return_value=([], 'Queue preflight passed · 1 shot ready.')), \
+             patch.object(app, 'generate_all_live', fake_render), \
+             patch.object(app, '_visual_review_candidates', return_value=[{'shot_id': 'scene', 'label': '01 · Kitchen · scene', 'reviewed_current': False, 'output_path': 'rendered/scene.mp4'}]), \
+             patch.object(app, 'visual_review_preflight', return_value=([], 'Visual review preflight passed · 1 shot ready.')), \
+             patch.object(app, 'generate_all_visual_reviews_live', side_effect=fake_reviews), \
+             patch.object(app, 'export_preflight', return_value=([], 'Export preflight passed · 1 included shot ready.')), \
+             patch.object(app, 'export', return_value=('episode.mp4', 'episode.mp4', 'Episode exported.')):
+            events = list(app.production_pipeline_live(
+                'test', 'Included cut only', False, 'YouTube landscape · 1080p', app.core.EXPORT_SUBTITLE_MODES[0],
+                app.ALL_SCENES, False, 'Missing storyboard stills', 'http://127.0.0.1:8188',
+                'sd_xl_base_1.0.safetensors', 'SDXL baseline', True, 'Missing AI reviews',
+                'http://127.0.0.1:1234', 'review-qwen3.8-27b', 'Continuity and performance',
+            ))
+        self.assertTrue(events)
+        _, episode = app.load('test')
+        run = episode['batch_runs'][-1]
+        self.assertEqual(run['status'], 'completed')
+        self.assertEqual(run['stage_results']['visual_review']['status'], 'completed')
+        self.assertTrue(run['settings']['generate_visual_review'])
+        self.assertEqual(run['settings']['visual_review_model'], 'review-qwen3.8-27b')
+        self.assertFalse(app.LOCK.locked())
+
     def test_interrupted_production_pipeline_can_resume_from_saved_settings(self):
         app.core.add_shot(self.project, 'scene', 'Kitchen', 'establishing', 'Open on the table.')
         path, episode = app.load('test')
@@ -2513,6 +2544,11 @@ MARA follows him outside, holding the unopened envelope.'''
             storyboard_endpoint='http://127.0.0.1:8188',
             storyboard_checkpoint='sd_xl_base_1.0.safetensors',
             storyboard_identity_mode='SDXL baseline',
+            generate_visual_review=False,
+            visual_review_scope='Missing AI reviews',
+            visual_review_endpoint='http://127.0.0.1:1234',
+            visual_review_model='',
+            visual_review_focus='Continuity and performance',
         )
 
     def test_guided_generation_state_only_reveals_the_action_when_ready(self):
@@ -2527,6 +2563,31 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertTrue(button.interactive)
         self.assertTrue(status.visible)
         self.assertEqual(status.value, 'Ready to generate.')
+
+    def test_guided_generation_options_follow_the_approval_gate(self):
+        with patch.object(app, '_guided_generation_readiness', return_value=(False, 'Approve the story first.', False)):
+            storyboard, review = app.guided_generation_options_state('test')
+        self.assertFalse(storyboard.visible)
+        self.assertFalse(review.visible)
+
+        with patch.object(app, '_guided_generation_readiness', return_value=(True, 'Ready.', False)):
+            storyboard, review = app.guided_generation_options_state('test')
+        self.assertTrue(storyboard.visible)
+        self.assertTrue(review.visible)
+        self.assertFalse(storyboard.value)
+        self.assertFalse(review.value)
+
+    def test_guided_episode_generation_can_enable_local_storyboard_and_review_stages(self):
+        with patch.object(app, '_guided_generation_readiness', return_value=(True, 'Ready.', False)), \
+                patch.object(app, 'load_export_settings', return_value=('YouTube landscape · 1080p', app.core.EXPORT_SUBTITLE_MODES[0])), \
+                patch.object(app, 'load_comfyui_settings', return_value=('http://127.0.0.1:8188', 'sdxl.safetensors', 'SDXL baseline')), \
+                patch.object(app, 'load_ai_settings', return_value=('http://127.0.0.1:1234', 'review-qwen3.8-27b')), \
+                patch.object(app, 'production_pipeline_live', return_value=iter([('done', None, None)])) as pipeline:
+            list(app.guided_generate_episode('test', True, True))
+        call = pipeline.call_args.kwargs
+        self.assertTrue(call['generate_storyboards'])
+        self.assertTrue(call['generate_visual_review'])
+        self.assertEqual(call['visual_review_model'], 'review-qwen3.8-27b')
 
     def test_story_package_preview_keeps_the_guided_path_readable(self):
         app.core.save_screenplay('test', 'INT. KITCHEN - NIGHT\n\nMARA\nI kept the letter.')

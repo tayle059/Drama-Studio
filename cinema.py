@@ -1290,6 +1290,8 @@ def _guided_generation_readiness(value):
     _, cast_style_approved = _cast_style_approval(episode)
     if not cast_style_approved:
         return False, 'Approve cast & style in Characters before generating the episode.', False
+    if _episode_stage_snapshot(value).get('action') != 'Generate episode':
+        return False, 'This episode is already in review or delivery. Use Home for the next step.', False
     active_states = {'running', 'resumed', 'pausing', 'paused', 'stopping'}
     active = any(
         isinstance(item, dict)
@@ -1308,6 +1310,16 @@ def guided_generation_state(value):
     return (
         gr.Button(value='Generate episode', visible=bool(ready), interactive=bool(ready and not active)),
         gr.Textbox(value=message, visible=bool(ready)),
+    )
+
+
+def guided_generation_options_state(value):
+    """Reveal optional storyboard and visual-review stages only when unlocked."""
+    ready, _, active = _guided_generation_readiness(value)
+    visible = bool(ready and not active)
+    return (
+        gr.Checkbox(visible=visible),
+        gr.Checkbox(visible=visible),
     )
 
 
@@ -1362,6 +1374,8 @@ def shared_job_bar_html(value):
         if str(active_run.get('kind', '') or '').casefold() == 'production_pipeline':
             settings = active_run.get('settings', {}) if isinstance(active_run.get('settings', {}), dict) else {}
             expected_stages = ['dialogue_audio', 'video_render', 'export']
+            if bool(settings.get('generate_visual_review')):
+                expected_stages.insert(-1, 'visual_review')
             if bool(settings.get('generate_storyboards')):
                 expected_stages.insert(0, 'storyboard_generation')
             stage_results = active_run.get('stage_results', {}) if isinstance(active_run.get('stage_results', {}), dict) else {}
@@ -2389,6 +2403,11 @@ def resume_production_pipeline(value):
         storyboard_endpoint=settings.get('storyboard_endpoint', 'http://127.0.0.1:8188'),
         storyboard_checkpoint=settings.get('storyboard_checkpoint', 'sd_xl_base_1.0.safetensors'),
         storyboard_identity_mode=settings.get('storyboard_identity_mode', 'SDXL baseline'),
+        generate_visual_review=bool(settings.get('generate_visual_review', False)),
+        visual_review_scope=settings.get('visual_review_scope', 'Missing AI reviews'),
+        visual_review_endpoint=settings.get('visual_review_endpoint', 'http://127.0.0.1:1234'),
+        visual_review_model=settings.get('visual_review_model', ''),
+        visual_review_focus=settings.get('visual_review_focus', 'Continuity and performance'),
     )
 
 
@@ -7975,6 +7994,11 @@ def production_pipeline_live(
     storyboard_endpoint='http://127.0.0.1:8188',
     storyboard_checkpoint='sd_xl_base_1.0.safetensors',
     storyboard_identity_mode='SDXL baseline',
+    generate_visual_review=False,
+    visual_review_scope='Missing AI reviews',
+    visual_review_endpoint='http://127.0.0.1:1234',
+    visual_review_model='',
+    visual_review_focus='Continuity and performance',
 ):
     """Run the supervised episode stages in order and persist each stage.
 
@@ -7996,6 +8020,8 @@ def production_pipeline_live(
         if queue_status.startswith('Queue preflight blocked'):
             raise ValueError(queue_status)
     storyboard_scope = storyboard_scope if storyboard_scope in STORYBOARD_SCOPES else STORYBOARD_SCOPES[0]
+    visual_review_scope = visual_review_scope if visual_review_scope in VISUAL_REVIEW_SCOPES else VISUAL_REVIEW_SCOPES[0]
+    visual_review_focus = visual_review_focus if visual_review_focus in VISUAL_REVIEW_FOCUSES else VISUAL_REVIEW_FOCUSES[0]
     storyboard_candidates = _storyboard_shots(project, episode, storyboard_scope, scene_filter) if bool(generate_storyboards) else []
     if generate_storyboards and storyboard_candidates:
         _, storyboard_status = storyboard_preflight(
@@ -8026,6 +8052,11 @@ def production_pipeline_live(
         'storyboard_endpoint': str(storyboard_endpoint or ''),
         'storyboard_checkpoint': str(storyboard_checkpoint or ''),
         'storyboard_identity_mode': str(storyboard_identity_mode or ''),
+        'generate_visual_review': bool(generate_visual_review),
+        'visual_review_scope': visual_review_scope,
+        'visual_review_endpoint': str(visual_review_endpoint or '').strip().rstrip('/'),
+        'visual_review_model': str(visual_review_model or '').strip(),
+        'visual_review_focus': visual_review_focus,
     }
     _, run_id = core.begin_batch_run(
         value,
@@ -8132,6 +8163,35 @@ def production_pipeline_live(
         else:
             update('video_render', status='skipped', message=f'No shots matched {scope.lower()}.')
 
+        if generate_visual_review:
+            review_candidates = _visual_review_candidates(value, visual_review_scope)
+            if review_candidates:
+                _, review_status = visual_review_preflight(
+                    value, visual_review_scope, visual_review_endpoint, visual_review_model
+                )
+                if review_status.startswith('Visual review preflight blocked'):
+                    finish('failed', message=review_status, error=review_status)
+                    yield f'Production pipeline blocked at visual review: {review_status}', gr.skip(), gr.skip()
+                    return
+                update('visual_review', message=f'Reviewing {len(review_candidates)} rendered shot(s).')
+                last_message = ''
+                review_stream = generate_all_visual_reviews_live(
+                    value,
+                    visual_review_scope,
+                    visual_review_endpoint,
+                    visual_review_model,
+                    visual_review_focus,
+                )
+                for _, stage_message in review_stream:
+                    last_message = str(stage_message or '')
+                    yield f'Pipeline · {last_message}', gr.skip(), gr.skip()
+                if stopped(last_message):
+                    finish('stopped', message=last_message, stop_requested=True)
+                    return
+                update('visual_review', status='completed', message=last_message)
+            else:
+                update('visual_review', status='skipped', message=f'No rendered shots match {visual_review_scope.lower()}.')
+
         while BATCH_PAUSE.is_set() and not BATCH_CANCEL.is_set():
             yield 'Production pipeline paused before export · click Resume to continue.', gr.skip(), gr.skip()
             time.sleep(2)
@@ -8186,7 +8246,7 @@ def production_pipeline_live(
         raise
 
 
-def guided_generate_episode(value):
+def guided_generate_episode(value, include_storyboards=False, include_visual_review=False):
     """Run the saved production defaults after the creative approvals."""
     ready, message, active = _guided_generation_readiness(value)
     if active:
@@ -8195,6 +8255,7 @@ def guided_generate_episode(value):
         raise ValueError(message)
     export_profile, subtitle_mode = load_export_settings(value)
     comfy_endpoint, comfy_checkpoint, comfy_identity_mode = load_comfyui_settings(value)
+    visual_review_endpoint, visual_review_model = load_ai_settings(value)
     yield from production_pipeline_live(
         value,
         scope='Included cut only',
@@ -8202,11 +8263,16 @@ def guided_generate_episode(value):
         export_profile=export_profile,
         subtitle_mode=subtitle_mode,
         scene_filter=ALL_SCENES,
-        generate_storyboards=False,
+        generate_storyboards=bool(include_storyboards),
         storyboard_scope='Missing storyboard stills',
         storyboard_endpoint=comfy_endpoint,
         storyboard_checkpoint=comfy_checkpoint,
         storyboard_identity_mode=comfy_identity_mode,
+        generate_visual_review=bool(include_visual_review),
+        visual_review_scope='Missing AI reviews',
+        visual_review_endpoint=visual_review_endpoint,
+        visual_review_model=visual_review_model,
+        visual_review_focus='Continuity and performance',
     )
 
 
@@ -8315,6 +8381,19 @@ def build_ui():
                     interactive=False,
                     visible=False,
                 )
+                with gr.Row():
+                    guided_storyboard_toggle = gr.Checkbox(
+                        label='Create storyboard stills',
+                        value=False,
+                        info='Optional local planning frames before rendering.',
+                        visible=False,
+                    )
+                    guided_visual_review_toggle = gr.Checkbox(
+                        label='Run AI quality review',
+                        value=False,
+                        info='Optional local visual checks after rendering.',
+                        visible=False,
+                    )
                 advanced_tools_toggle = gr.Checkbox(label='Show advanced tools', value=False, info='Open the manual screenplay editor, tables, individual AI passes, queue controls, and render settings when you need them.')
                 advanced_tools_style = gr.HTML(value=advanced_create_tools_style(False))
                 gr.Markdown('### Screenplay workspace\nPaste or write a screenplay below. Save it to parse scene headings and dialogue into reviewable scene cards, then create draft coverage from those cards. Video generation starts only when you run the supervised production action or generate a selected shot in Review.', elem_classes=['advanced-create-panel'])
@@ -8848,6 +8927,7 @@ def build_ui():
         orchestration_job_outputs = [orchestration_job_table, orchestration_job_status, orchestration_job_selector]
         home_outputs = [home_summary, home_continue_button, home_stage_rail]
         guided_generation_outputs = [generate_episode_button, guided_generation_status]
+        guided_generation_options_outputs = [guided_storyboard_toggle, guided_visual_review_toggle]
         ui_refresh_timer = gr.Timer(3.0, active=True)
         home_continue_button.click(
             lambda value: gr.Tabs(selected=next_home_workspace(value)),
@@ -8910,6 +8990,7 @@ def build_ui():
         app.load(lambda: dialogue_audio_preflight(startup_episode_key(), DIALOGUE_AUDIO_SCOPES[0]), outputs=[dialogue_audio_preflight_table, dialogue_audio_batch_status])
         app.load(lambda: production_pipeline_state(startup_episode_key()), outputs=production_status)
         app.load(lambda: production_pipeline_resume_state(startup_episode_key()), outputs=production_resume_status)
+        app.load(lambda: guided_generation_options_state(startup_episode_key()), outputs=guided_generation_options_outputs)
         app.load(lambda: load_audio_bed(startup_episode_key()), outputs=[audio_bed_upload, audio_bed_gain, audio_bed_status])
         app.load(lambda: delivery_manifest_state(startup_episode_key()), outputs=[manifest_file, manifest_status])
         app.load(lambda: edit_list_state(startup_episode_key()), outputs=[edit_list_file, edit_list_status])
@@ -8934,6 +9015,7 @@ def build_ui():
         project.change(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
         project.change(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
         project.change(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
+        project.change(guided_generation_options_state, project, guided_generation_options_outputs, queue=False, show_progress='hidden')
         advanced_tools_toggle.change(advanced_create_tools_style, advanced_tools_toggle, advanced_tools_style, queue=False, show_progress='hidden')
         character_tools_toggle.change(advanced_character_tools_style, character_tools_toggle, character_tools_style, queue=False, show_progress='hidden')
         review_tools_toggle.change(
@@ -9061,10 +9143,12 @@ def build_ui():
             load_visual_bible, project, [bible_tone, bible_palette, bible_camera, bible_continuity]
         ).then(story_package_card_html, project, story_package_card).then(story_package_preview_html, project, story_package_preview).then(home_view, project, home_outputs).then(
             dashboard, project, dashboard_outputs
-        ).then(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas)
+        ).then(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas).then(
+            guided_generation_state, project, guided_generation_outputs
+        ).then(guided_generation_options_state, project, guided_generation_options_outputs)
         generate_episode_button.click(
             guided_generate_episode,
-            project,
+            [project, guided_storyboard_toggle, guided_visual_review_toggle],
             [guided_generation_status, final, download],
             concurrency_limit=1,
         ).then(batch_history, project, [batch_history_table, batch_history_status]).then(
@@ -9074,6 +9158,7 @@ def build_ui():
         ).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]
         ).then(dashboard, project, dashboard_outputs).then(home_view, project, home_outputs).then(
             guided_generation_state, project, guided_generation_outputs
+        ).then(guided_generation_options_state, project, guided_generation_options_outputs
         ).then(production_pipeline_resume_state, project, production_resume_status)
         approve_story_button.click(
             guard(approve_story_package),
@@ -9081,14 +9166,14 @@ def build_ui():
             [story_package_card, story_approval_status],
         ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
             guided_generation_state, project, guided_generation_outputs
-        )
+        ).then(guided_generation_options_state, project, guided_generation_options_outputs)
         approve_cast_style_button.click(
             guard(approve_cast_style),
             project,
             [cast_style_card, cast_style_approval_status],
         ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards).then(
             guided_generation_state, project, guided_generation_outputs
-        )
+        ).then(guided_generation_options_state, project, guided_generation_options_outputs)
         ai_queue_button.click(guard(draft_queue_with_ai), [project, lmstudio_endpoint, lmstudio_model], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         draft_queue_button.click(guard(draft_story_queue), [project, queue_coverage], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         save_beats_button.click(guard(save_story_plan), [project, beat_table], [status, story_plan_preview, beat_table, queue_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])

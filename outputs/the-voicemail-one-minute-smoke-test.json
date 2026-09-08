@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-09-08T03:21:42.643722+00:00",
+  "episode": {
+    "key": "the-voicemail-4a4a64",
+    "title": "The Voicemail",
+    "season": 1,
+    "episode": 2,
+    "requested_target_minutes": 1.0,
+    "cut_shots": 12,
+    "planned_cut_seconds": 60.0
+  },
+  "creative_package": {
+    "story_beats": 12,
+    "screenplay_scenes": 4,
+    "characters": 2,
+    "visual_bible_fields": 4,
+    "queue_shots": 36
+  },
+  "local_ai": {
+    "writer_model_used_for_package": "qwen_3.5_4b_base",
+    "writer_model_note": "Configured 9B writer returned empty content because its response budget was consumed by hidden reasoning; 4B local model completed the test package.",
+    "tts_model": "voice-qwen3-tts-1.7b-voicedesign",
+    "voices_generated": [
+      "eli",
+      "mara"
+    ],
+    "dialogue_tracks_generated": 3
+  },
+  "video_provider": {
+    "model_type": "ltx2_25_22B_distilled_nvfp4",
+    "resolution": "512x288",
+    "fps": 24,
+    "steps": 8,
+    "profile": 4,
+    "attempts": [
+      {
+        "resolution": "768x448",
+        "profile": 5,
+        "elapsed_seconds_observed": 405,
+        "result": "stopped",
+        "detail": "Initial tokenizer incompatibility; compatibility fallback applied, then probe remained CPU-bound."
+      },
+      {
+        "resolution": "512x288",
+        "profile": 5,
+        "elapsed_seconds_observed": 257,
+        "result": "stopped",
+        "detail": "No output file after low-resolution fail-safe probe."
+      },
+      {
+        "resolution": "512x288",
+        "profile": 4,
+        "elapsed_seconds_observed": 311,
+        "result": "stopped",
+        "detail": "No output file after recommended low-VRAM profile probe."
+      }
+    ],
+    "rendered_shots": 0,
+    "playable_video": false,
+    "limitation": "Wan2GP stays CPU-bound on this RTX 5060 Laptop configuration during LTX-2.5 NVFP4 loading/rendering; no MP4 was produced in the measured probes.",
+    "compatibility_patch": "C:/Users/tayle/Documents/Codex/LTX-Drama/models/ltx2/ltx_core/text_encoders/gemma/tokenizer.py"
+  },
+  "resume_state": {
+    "episode_ready_to_resume": true,
+    "included_shots_remain_in_cut": 12,
+    "batch_runs_interrupted": 6,
+    "benchmark_report": "episodes/the-voicemail-4a4a64/benchmarks/benchmark-report.json"
+  }
+}

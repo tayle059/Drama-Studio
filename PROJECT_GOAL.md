@@ -138,18 +138,18 @@ Story approval stores a narrative fingerprint, while the working cast/style
 gate stores a separate fingerprint for identity and look changes. Once both
 gates are approved, Create exposes one **Generate episode** action that runs
 the saved production defaults through dialogue, video, and export while the
-existing advanced pipeline remains available for specialists. The current
-priority is to complete the guided path in this order:
+existing advanced pipeline remains available for specialists. The action can
+also add storyboard stills and a visual-quality pass through two optional,
+GPU-safe toggles; selected stages are saved for resume. The current priority is
+to complete the guided path in this order:
 
 1. add tailored scene coverage and shot direction to **Build episode plan**;
 2. persist parent-stage progress and restart recovery in the shared job bar;
 3. finish the Characters workspace as one approval-ready cast/style board;
-4. extend **Generate episode** with storyboard and review stages while keeping
-   the defaults safe for the local GPU;
-5. move individual writing, queue, and render passes into an explicit Advanced
+4. move individual writing, queue, and render passes into an explicit Advanced
    inspector;
-6. simplify Review and Export around issue resolution and one delivery action;
-7. package the result for Windows and run first-user usability checks.
+5. simplify Review and Export around issue resolution and one delivery action;
+6. package the result for Windows and run first-user usability checks.
 
 Every step must preserve the tested local generation pipeline, existing episode
 data, and reproducible prompts, references, seeds, model IDs, and settings.

@@ -40,6 +40,9 @@ After you approve the story package and **Cast & style**, Create reveals one
 **Generate episode** action. It uses the saved local settings to generate saved
 dialogue, render the included shots, and assemble the delivery package. The
 full supervised pipeline remains available inside Export for advanced control.
+Two plain-language options can extend that same run with local storyboard stills
+and an AI visual-quality pass; both are off by default so the first render stays
+light on the laptop GPU.
 The persistent job bar follows the parent run and its active child pass, so a
 long render reports stage and shot progress while it works. If production is
 interrupted, the bar identifies when a saved resume is available.

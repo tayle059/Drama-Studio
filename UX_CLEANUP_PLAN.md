@@ -394,6 +394,10 @@ The Create information-architecture slice is also implemented:
   action. It reuses the saved delivery and local-provider settings, runs the
   supervised dialogue/video/export pipeline for the included cut, and leaves
   the detailed pipeline controls in Export for advanced users.
+- That action also offers two plain-language optional stages: local storyboard
+  stills before rendering and a local visual-quality pass after rendering. Both
+  default off so a first run stays within the laptop GPU budget, while the
+  selected stages are persisted for safe resume.
 - The shared job bar now prefers the parent production run and reports both
   completed stages and the active child pass (for example, `2/4 items` while
   video rendering is in progress). Interrupted production runs advertise a
@@ -405,11 +409,9 @@ The next implementation order is:
 2. show parent-stage progress and restart recovery in the shared job bar;
 3. finish the Characters card layout so image, voice, world assets, and
    continuity edits are grouped by character or location;
-4. extend **Generate episode** to supervise storyboard and review stages while
-   keeping the first run safe for the local GPU;
-5. reduce the remaining Advanced surface into stage-specific inspectors with
+4. reduce the remaining Advanced surface into stage-specific inspectors with
    the same shared progress and recovery feedback;
-6. simplify Review to an issue queue and Export to one delivery action.
+5. simplify Review to an issue queue and Export to one delivery action.
 
 Each step must preserve existing episode JSON/media, keep the orchestrator as
 the only model-switching layer, and add a focused regression test before the
