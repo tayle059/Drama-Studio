@@ -1330,9 +1330,18 @@ def shared_job_bar_html(value):
     runs = [item for item in (episode.get('batch_runs', []) or []) if isinstance(item, dict)]
     active_states = {'running', 'resumed', 'pausing', 'paused', 'stopping'}
     active_run = next(
-        (item for item in reversed(runs) if str(item.get('status', '') or '').casefold() in active_states),
+        (
+            item for item in reversed(runs)
+            if str(item.get('kind', '') or '').casefold() in {'production_pipeline', 'story_package'}
+            and str(item.get('status', '') or '').casefold() in active_states
+        ),
         None,
     )
+    if active_run is None:
+        active_run = next(
+            (item for item in reversed(runs) if str(item.get('status', '') or '').casefold() in active_states),
+            None,
+        )
     jobs = ORCHESTRATOR.list_jobs(project)[:25]
     active_job = next(
         (item for item in jobs if str(item.get('status', '') or '').casefold() in {'queued', 'running', 'retrying'}),
@@ -1350,6 +1359,42 @@ def shared_job_bar_html(value):
         percent = int(round(done / total * 100)) if total else 10
         state = str(active_run.get('status', 'running') or 'running').replace('_', ' ').title()
         detail = f'{done}/{total} complete' if total else state
+        if str(active_run.get('kind', '') or '').casefold() == 'production_pipeline':
+            settings = active_run.get('settings', {}) if isinstance(active_run.get('settings', {}), dict) else {}
+            expected_stages = ['dialogue_audio', 'video_render', 'export']
+            if bool(settings.get('generate_storyboards')):
+                expected_stages.insert(0, 'storyboard_generation')
+            stage_results = active_run.get('stage_results', {}) if isinstance(active_run.get('stage_results', {}), dict) else {}
+            finished_stages = sum(
+                isinstance(stage_results.get(name), dict)
+                and str(stage_results.get(name, {}).get('status', '') or '').casefold() in {'completed', 'skipped'}
+                for name in expected_stages
+            )
+            child_run = next(
+                (
+                    item for item in reversed(runs)
+                    if item is not active_run
+                    and str(item.get('status', '') or '').casefold() in active_states
+                    and str(item.get('kind', '') or '').casefold() != 'production_pipeline'
+                ),
+                None,
+            )
+            child_targets = (child_run or {}).get('shot_ids', []) or (child_run or {}).get('item_ids', []) or []
+            child_completed = (child_run or {}).get('completed_shots', []) or (child_run or {}).get('completed_items', []) or []
+            child_total = len(child_targets)
+            child_done = len(child_completed)
+            if child_total:
+                detail = f'{finished_stages}/{len(expected_stages)} stages · {child_done}/{child_total} items'
+                percent = int(round((finished_stages + (child_done / child_total)) / len(expected_stages) * 100))
+                child_current = str(child_run.get('current_shot', '') or child_run.get('current_item', '') or '').strip()
+                if child_current:
+                    current = child_current
+            else:
+                detail = f'{finished_stages}/{len(expected_stages)} stages'
+                percent = int(round(finished_stages / len(expected_stages) * 100))
+            stage_record = stage_results.get(str(active_run.get('stage', '') or ''), {})
+            if isinstance(stage_record, dict) and stage_record.get('message') and not child_total:
+                detail += f' · {str(stage_record.get("message", ""))[:120]}'
         if current:
             detail += f' · {current}'
         return (
@@ -1370,10 +1415,12 @@ def shared_job_bar_html(value):
     latest_run = runs[-1] if runs else None
     if latest_run and str(latest_run.get('status', '') or '').casefold() in {'failed', 'interrupted'}:
         message = str(latest_run.get('error', '') or latest_run.get('message', '') or 'Open diagnostics for the recovery action.')
+        resumable = str(latest_run.get('kind', '') or '').casefold() == 'production_pipeline' and bool(latest_run.get('settings'))
+        state = 'Resume available' if resumable else 'Fix available'
         return (
             '<div class="studio-job-bar is-warning"><span class="job-dot"></span>'
             '<div class="job-copy"><strong>Production needs attention</strong>'
-            f'<small>{html.escape(message[:180])}</small></div><span class="job-state">Fix available</span></div>'
+            f'<small>{html.escape(message[:180])}</small></div><span class="job-state">{state}</span></div>'
         )
     return (
         '<div class="studio-job-bar is-idle"><span class="job-dot"></span>'

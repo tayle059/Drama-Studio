@@ -2560,6 +2560,54 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertNotIn('LM Studio', bar)
         self.assertNotIn('LTX', bar)
 
+    def test_shared_job_bar_reports_parent_stage_and_child_item_progress(self):
+        path, episode = app.load('test')
+        episode['batch_runs'] = [
+            {
+                'id': 'production-parent',
+                'kind': 'production_pipeline',
+                'status': 'running',
+                'stage': 'video_render',
+                'shot_ids': ['shot-1', 'shot-2', 'shot-3'],
+                'completed_shots': [],
+                'settings': {'generate_storyboards': False},
+                'stage_results': {
+                    'dialogue_audio': {'status': 'completed', 'message': 'Dialogue ready.'},
+                    'video_render': {'status': 'running', 'message': 'Rendering shots.'},
+                },
+            },
+            {
+                'id': 'video-child',
+                'kind': 'video_render',
+                'status': 'running',
+                'stage': 'video_render',
+                'shot_ids': ['shot-1', 'shot-2', 'shot-3', 'shot-4'],
+                'completed_shots': ['shot-1', 'shot-2'],
+                'current_shot': 'shot-3',
+            },
+        ]
+        app.core.save_episode(path, episode)
+        bar = app.shared_job_bar_html('test')
+        self.assertIn('Video Render', bar)
+        self.assertIn('1/3 stages', bar)
+        self.assertIn('2/4 items', bar)
+        self.assertIn('shot-3', bar)
+        self.assertIn('width:', bar)
+
+    def test_shared_job_bar_labels_saved_pipeline_recovery(self):
+        path, episode = app.load('test')
+        episode['batch_runs'] = [{
+            'id': 'production-failed',
+            'kind': 'production_pipeline',
+            'status': 'interrupted',
+            'error': 'The app closed during video rendering.',
+            'settings': {'scope': 'Included cut only'},
+        }]
+        app.core.save_episode(path, episode)
+        bar = app.shared_job_bar_html('test')
+        self.assertIn('Resume available', bar)
+        self.assertIn('closed during video rendering', bar)
+
     def test_workflow_map_persists_stage_evidence_and_next_actions(self):
         image_path, rows, status = app.workflow_map('test')
         self.assertTrue(Path(image_path).is_file())

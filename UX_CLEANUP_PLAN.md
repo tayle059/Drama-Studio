@@ -394,6 +394,10 @@ The Create information-architecture slice is also implemented:
   action. It reuses the saved delivery and local-provider settings, runs the
   supervised dialogue/video/export pipeline for the included cut, and leaves
   the detailed pipeline controls in Export for advanced users.
+- The shared job bar now prefers the parent production run and reports both
+  completed stages and the active child pass (for example, `2/4 items` while
+  video rendering is in progress). Interrupted production runs advertise a
+  saved resume path directly in the bar.
 
 The next implementation order is:
 
