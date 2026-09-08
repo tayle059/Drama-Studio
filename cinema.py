@@ -948,6 +948,13 @@ def advanced_create_tools_style(show=False):
     return '<style>.advanced-create-panel{display:none!important}</style>'
 
 
+def advanced_character_tools_style(show=False):
+    """Hide optional character-generation labs until they are requested."""
+    if show:
+        return ''
+    return '<style>.advanced-character-panel{display:none!important}</style>'
+
+
 def approve_story_package(value):
     """Record the first explicit creative approval without starting generation."""
     if not value:
@@ -8468,15 +8475,18 @@ def build_ui():
                         appearance = gr.Textbox(label='Appearance and wardrobe', lines=4)
                         voice = gr.Textbox(label='Voice and performance direction', lines=3)
                         cast_extra_images = gr.File(label='Additional reference angles / wardrobe', file_types=['.png', '.jpg', '.jpeg', '.webp'], type='filepath', file_count='multiple')
-                        cast_save = gr.Button('Save character', variant='primary')
-                with gr.Accordion('AI cast pass · screenplay to editable characters', open=False):
+                cast_save = gr.Button('Save character', variant='primary')
+                gr.Markdown('Reference boards and voice direction are enough to approve the cast. Open the optional labs only when you want the local models to generate more assets.')
+                character_tools_toggle = gr.Checkbox(label='Show advanced character tools', value=False, info='Open AI cast extraction, reference generation, and the voice lab.')
+                character_tools_style = gr.HTML(value=advanced_character_tools_style(False))
+                with gr.Accordion('AI cast pass · screenplay to editable characters', open=False, elem_classes=['advanced-character-panel']):
                     gr.Markdown('Use the saved local LM Studio writer to extract named screenplay characters and conservative, repeatable appearance and voice direction. Existing manual cast entries are preserved. New entries are saved without images so you can review them before generating identity references.')
                     with gr.Row():
                         cast_ai_button = gr.Button('Extract cast from screenplay', variant='secondary', scale=2)
                         cast_ai_status = gr.Textbox(label='AI cast pass status', value='Save a screenplay, then run the local AI cast pass.', interactive=False, scale=3)
                     cast_ai_table = gr.Dataframe(headers=CAST_AI_HEADERS, value=[], interactive=False, type='array', label='AI cast review')
                 cast_gallery = gr.Gallery(label='Reference board', columns=4, height=220, object_fit='cover', interactive=False)
-                with gr.Accordion('Generate a local character reference with ComfyUI', open=False):
+                with gr.Accordion('Generate a local character reference with ComfyUI', open=False, elem_classes=['advanced-character-panel']):
                     gr.Markdown('Use SDXL for fast references, IP-Adapter or PhotoMaker after saving a primary reference, and FLUX.2 Klein for a slower quality pass. All enabled engines run locally and save their prompt, seed, model, references, and provider job into the episode board.')
                     with gr.Row():
                         comfy_endpoint = gr.Textbox(label='ComfyUI endpoint', value='http://127.0.0.1:8188', scale=2)
@@ -8499,7 +8509,7 @@ def build_ui():
                     with gr.Row():
                         comfy_generate_button = gr.Button('Generate local reference', variant='primary')
                         comfy_status = gr.Textbox(label='Reference generation status', interactive=False, scale=3)
-                with gr.Accordion('Voice lab · Qwen3-TTS', open=False):
+                with gr.Accordion('Voice lab · Qwen3-TTS', open=False, elem_classes=['advanced-character-panel']):
                     gr.Markdown('Generate a reusable voice design or clone locally. Point this at an already downloaded Qwen3-TTS model directory; model downloads are disabled unless you explicitly enable them. Use only audio you have permission to clone.')
                     with gr.Row():
                         voice_mode = gr.Dropdown(['Voice design', 'Voice clone'], value='Voice design', label='Voice mode')
@@ -8794,6 +8804,7 @@ def build_ui():
         project.change(story_package_preview_html, project, story_package_preview, queue=False, show_progress='hidden')
         project.change(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
         advanced_tools_toggle.change(advanced_create_tools_style, advanced_tools_toggle, advanced_tools_style, queue=False, show_progress='hidden')
+        character_tools_toggle.change(advanced_character_tools_style, character_tools_toggle, character_tools_style, queue=False, show_progress='hidden')
         project.change(load_ai_settings_and_discover, project, [lmstudio_endpoint, lmstudio_model, lmstudio_status])
         project.change(cast_ai_state, project, [cast_ai_table, cast_ai_status])
         project.change(load_comfyui_settings, project, [comfy_endpoint, comfy_checkpoint, comfy_identity_mode])

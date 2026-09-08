@@ -2505,6 +2505,11 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('display:none', app.advanced_create_tools_style(False))
         self.assertEqual(app.advanced_create_tools_style(True), '')
 
+    def test_advanced_character_tools_are_hidden_until_explicitly_opened(self):
+        self.assertIn('advanced-character-panel', app.advanced_character_tools_style(False))
+        self.assertIn('display:none', app.advanced_character_tools_style(False))
+        self.assertEqual(app.advanced_character_tools_style(True), '')
+
     def test_shared_job_bar_keeps_technical_model_details_out_of_default_shell(self):
         bar = app.shared_job_bar_html('test')
         self.assertIn('AI production is idle', bar)

@@ -384,6 +384,9 @@ The Create information-architecture slice is also implemented:
 - Legacy screenplay editing, tables, queue controls, and individual AI passes
   are hidden by default behind **Show advanced tools** and remain wired to the
   existing callbacks when opened.
+- Characters keeps the approval card and core identity editor visible while
+  hiding cast extraction, ComfyUI reference generation, and the Qwen3-TTS lab
+  behind **Show advanced character tools**.
 
 The next implementation order is:
 
