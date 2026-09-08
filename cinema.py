@@ -37,6 +37,7 @@ from tts_runtime import QwenTTSRuntime
 from whisper_runtime import WhisperRuntime
 from model_setup import inspect_paths, model_reference
 from PIL import Image, ImageDraw, ImageOps
+from presenters.create import render_story_package_card, render_story_package_preview
 from presenters.home import render_episode_cards, render_home
 from repositories.episodes import EpisodeRepository
 from render_telemetry import _system_memory
@@ -929,99 +930,19 @@ def story_package_card_html(value):
     """Return the compact review gate shown at the top of Create."""
     value = value or startup_episode_key()
     if not value:
-        return (
-            '<section class="story-package-card is-empty"><div><span>STORY PACKAGE</span>'
-            '<h3>Create an episode first</h3><p>Add a title and premise, then let the local writer prepare the episode.</p></div></section>'
-        )
+        return render_story_package_card(None)
     _, episode = load(value)
-    script = episode.get('script', {}) if isinstance(episode.get('script', {}), dict) else {}
-    scenes = script.get('scenes', []) if isinstance(script.get('scenes', []), list) else []
-    beats = episode.get('story_plan', {}).get('beats', []) if isinstance(episode.get('story_plan', {}), dict) else []
-    shots = [item for item in episode.get('shots', []) if isinstance(item, dict) and not item.get('archived', False)]
-    characters = episode.get('characters', {}) if isinstance(episode.get('characters', {}), dict) else {}
-    bible = episode.get('visual_bible', {}) if isinstance(episode.get('visual_bible', {}), dict) else {}
-    look_fields = sum(bool(str(bible.get(key, '') or '').strip()) for key in ('tone', 'palette', 'camera_language', 'continuity_rules'))
-    built = bool(scenes and shots)
     approval, approved = _story_approval(episode)
-    if approved:
-        state_class, state, detail = 'is-approved', 'Approved', 'The saved story package matches your approval.'
-    elif built and approval.get('approved_at'):
-        state_class, state, detail = 'is-review', 'Review changes', 'The story changed after approval. Review and approve the current version.'
-    elif built:
-        state_class, state, detail = 'is-review', 'Ready for review', 'Read the screenplay and shot plan below, then approve this package.'
-    else:
-        state_class, state, detail = 'is-empty', 'Not built yet', 'Build the episode plan to create the screenplay, cast, look, and shot list.'
-    return (
-        f'<section class="story-package-card {state_class}">'
-        f'<div><span>STORY PACKAGE · {html.escape(state.upper())}</span><h3>{html.escape(detail)}</h3>'
-        f'<p>{len(beats)} beats · {len(scenes)} scenes · {len(characters)} characters · {len(shots)} shots · {look_fields}/4 look fields</p></div>'
-        '</section>'
-    )
-
-
-def _preview_text(value, limit=180):
-    text = ' '.join(str(value or '').split())
-    if len(text) <= limit:
-        return text
-    return text[: max(0, limit - 1)].rstrip() + '…'
+    return render_story_package_card(episode, approval=approval, approved=approved)
 
 
 def story_package_preview_html(value):
     """Render a concise, non-technical story-package review surface."""
     value = value or startup_episode_key()
     if not value:
-        return '<section class="story-package-preview is-empty"><h3>Story package preview</h3><p>Build an episode plan to see the screenplay, cast, look, and shot plan here.</p></section>'
+        return render_story_package_preview(None)
     _, episode = load(value)
-    plan = episode.get('story_plan', {}) if isinstance(episode.get('story_plan', {}), dict) else {}
-    beats = plan.get('beats', []) if isinstance(plan.get('beats', []), list) else []
-    script = episode.get('script', {}) if isinstance(episode.get('script', {}), dict) else {}
-    scenes = script.get('scenes', []) if isinstance(script.get('scenes', []), list) else []
-    characters = episode.get('characters', {}) if isinstance(episode.get('characters', {}), dict) else {}
-    bible = episode.get('visual_bible', {}) if isinstance(episode.get('visual_bible', {}), dict) else {}
-    shots = [item for item in episode.get('shots', []) if isinstance(item, dict) and not item.get('archived', False)]
-    if not beats and not scenes and not shots:
-        return '<section class="story-package-preview is-empty"><h3>Story package preview</h3><p>Build an episode plan to see the screenplay, cast, look, and shot plan here.</p></section>'
-
-    scene_items = []
-    for scene in scenes[:8]:
-        heading = scene.get('heading', scene.get('location', 'Scene'))
-        dialogue = scene.get('dialogue', '')
-        detail = f'{heading} · {_preview_text(dialogue, 110)}' if dialogue else heading
-        scene_items.append(f'<li>{html.escape(_preview_text(detail, 150))}</li>')
-    if len(scenes) > 8:
-        scene_items.append(f'<li>+ {len(scenes) - 8} more scenes</li>')
-    cast_items = [
-        f'<li><strong>{html.escape(str(item.get("name", key) or key))}</strong> · {html.escape(_preview_text(item.get("description", ""), 120))}</li>'
-        for key, item in list(characters.items())[:8] if isinstance(item, dict)
-    ]
-    look_items = []
-    for key, label in (('tone', 'Tone'), ('palette', 'Palette'), ('camera_language', 'Camera'), ('continuity_rules', 'Continuity')):
-        text = _preview_text(bible.get(key, ''), 135)
-        if text:
-            look_items.append(f'<li><strong>{label}</strong> · {html.escape(text)}</li>')
-    shot_items = []
-    for shot in shots[:8]:
-        shot_label = shot.get('shot_type', 'shot').title()
-        action = _preview_text(shot.get('prompt', '') or shot.get('direction', {}).get('action', ''), 120)
-        shot_items.append(f'<li><strong>{html.escape(shot_label)}</strong> · {html.escape(action or "Direction pending")}</li>')
-    if len(shots) > 8:
-        shot_items.append(f'<li>+ {len(shots) - 8} more shots</li>')
-
-    def block(label, count, items, empty='Not drafted yet.'):
-        body = ''.join(items) if items else f'<li>{html.escape(empty)}</li>'
-        return f'<div class="story-preview-block"><span>{label}</span><strong>{count}</strong><ul>{body}</ul></div>'
-
-    return (
-        '<section class="story-package-preview">'
-        '<div class="story-preview-heading"><div><span>REVIEW BEFORE APPROVAL</span><h3>Story package preview</h3></div>'
-        f'<p>{len(beats)} beats · {len(scenes)} scenes · {len(characters)} characters · {len(shots)} shots</p></div>'
-        '<div class="story-preview-grid">'
-        + block('SCREENPLAY', f'{len(scenes)} scenes', scene_items, 'The screenplay is ready after the story plan is built.')
-        + block('CAST SUGGESTIONS', f'{len(characters)} characters', cast_items, 'No cast suggestions yet.')
-        + block('VISUAL DIRECTION', f'{sum(bool(str(bible.get(key, "") or "").strip()) for key in ("tone", "palette", "camera_language", "continuity_rules"))}/4 fields', look_items)
-        + block('SHOT PLAN', f'{len(shots)} shots', shot_items, 'No shots yet.')
-        + '</div></section>'
-    )
+    return render_story_package_preview(episode)
 
 
 def approve_story_package(value):
