@@ -302,7 +302,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12:
+Phase 1 is implemented in version 0.99.12. Version 0.99.13 begins Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -314,6 +314,16 @@ Phase 1 is implemented in version 0.99.12:
 - Manual refresh controls are hidden from the normal creative workflow and
   Home updates automatically.
 
-The next build target is Phase 2: combine the current beats, screenplay,
-coverage, cast extraction, visual bible, and shot-direction controls into one
-recoverable **Build episode plan** workflow with an editable approval package.
+The first Phase 2 slice is implemented:
+
+- Create begins with one episode description and **Build episode plan**.
+- That action chains beats, screenplay, cast extraction, visual direction, and
+  an editable shot scaffold through the local writer.
+- The package has one **Approve story package** gate backed by a content
+  fingerprint, so creative edits invalidate stale approval automatically.
+- Provider fields and individual writer/batch action rows are hidden from the
+  default story path.
+
+The remaining Phase 2 target is to add tailored scene coverage and shot
+direction to the combined run, persist parent-stage progress for restart
+recovery, and finish the explicit Advanced-mode home for individual reruns.

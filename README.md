@@ -1,4 +1,4 @@
-# Drama Studio 0.99.12
+# Drama Studio 0.99.13
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,12 +6,21 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.12 begins the guided-workflow redesign. Home now shows one
+Version 0.99.13 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. Model health, benchmarks, handoff details,
 and raw job recovery moved to **Settings & diagnostics**. Export results now
 remain inside **Export**, and normal creative screens no longer require manual
 refresh buttons.
+
+Create now begins with one episode description and **Build episode plan**. The
+guided action drafts beats, expands a screenplay, extracts cast suggestions,
+creates a repeatable visual direction, and saves a reviewable shot plan through
+the installed local writer. **Approve story package** records a fingerprint of
+the reviewed creative material; later story edits automatically reopen that
+approval gate. Individual writing and queue operations are removed from the
+default path while their existing implementations remain available for the
+advanced workflow migration.
 
 The Windows launcher keeps editable episodes, generated media, caches, reports,
 and logs in the per-user `Drama Studio\\Data` folder. The installed program

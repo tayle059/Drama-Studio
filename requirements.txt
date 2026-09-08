@@ -1,0 +1,16 @@
+# Core dependencies needed to import and run cinema.py / drama_studio.py
+# and to collect and run the unit test suite (python -m unittest discover).
+gradio==5.29.0
+pillow==11.3.0
+requests==2.34.2
+
+# The packages below are imported lazily inside tts_runtime.py, whisper_runtime.py,
+# and comfyui_runtime.py only when their functions actually run local generation.
+# They are mocked out in the unit tests and are NOT required to run the test suite,
+# but are required for real episode generation on a fully set-up machine:
+#   torch
+#   qwen_tts
+#   soundfile
+#   faster-whisper
+#   transformers
+#   huggingface_hub

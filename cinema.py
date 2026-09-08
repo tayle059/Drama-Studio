@@ -808,6 +808,112 @@ def workflow_canvas_html(value):
     return _workflow_canvas_html(rows, status)
 
 
+def _story_package_signature(episode):
+    """Identify the creative material covered by the story approval gate."""
+    story_plan = episode.get('story_plan', {}) if isinstance(episode.get('story_plan', {}), dict) else {}
+    script = episode.get('script', {}) if isinstance(episode.get('script', {}), dict) else {}
+    raw_characters = episode.get('characters', {}) if isinstance(episode.get('characters', {}), dict) else {}
+    characters = {
+        key: {
+            'name': item.get('name', key),
+            'description': item.get('description', ''),
+        }
+        for key, item in raw_characters.items() if isinstance(item, dict)
+    }
+    raw_bible = episode.get('visual_bible', {}) if isinstance(episode.get('visual_bible', {}), dict) else {}
+    visual_bible = {
+        key: raw_bible.get(key, '')
+        for key in ('tone', 'palette', 'camera_language', 'continuity_rules')
+    }
+    shots = [
+        {
+            'id': item.get('id', ''),
+            'order': item.get('order', 0),
+            'scene': item.get('scene', ''),
+            'shot_type': item.get('shot_type', ''),
+            'prompt': item.get('prompt', ''),
+            'dialogue': item.get('dialogue', ''),
+            'duration_seconds': item.get('duration_seconds', 0),
+        }
+        for item in episode.get('shots', []) if isinstance(item, dict) and not item.get('archived', False)
+    ]
+    payload = {
+        'premise': story_plan.get('premise', episode.get('metadata', {}).get('logline', '')),
+        'beats': story_plan.get('beats', []),
+        'screenplay': script.get('text', ''),
+        'characters': characters,
+        'visual_bible': visual_bible,
+        'shots': shots,
+    }
+    encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _story_approval(episode):
+    workflow = episode.get('workflow', {}) if isinstance(episode.get('workflow', {}), dict) else {}
+    approvals = workflow.get('approvals', {}) if isinstance(workflow.get('approvals', {}), dict) else {}
+    approval = approvals.get('story', {}) if isinstance(approvals.get('story', {}), dict) else {}
+    approved = bool(approval.get('approved_at')) and approval.get('signature') == _story_package_signature(episode)
+    return approval, approved
+
+
+def story_package_card_html(value):
+    """Return the compact review gate shown at the top of Create."""
+    value = value or startup_episode_key()
+    if not value:
+        return (
+            '<section class="story-package-card is-empty"><div><span>STORY PACKAGE</span>'
+            '<h3>Create an episode first</h3><p>Add a title and premise, then let the local writer prepare the episode.</p></div></section>'
+        )
+    _, episode = load(value)
+    script = episode.get('script', {}) if isinstance(episode.get('script', {}), dict) else {}
+    scenes = script.get('scenes', []) if isinstance(script.get('scenes', []), list) else []
+    beats = episode.get('story_plan', {}).get('beats', []) if isinstance(episode.get('story_plan', {}), dict) else []
+    shots = [item for item in episode.get('shots', []) if isinstance(item, dict) and not item.get('archived', False)]
+    characters = episode.get('characters', {}) if isinstance(episode.get('characters', {}), dict) else {}
+    bible = episode.get('visual_bible', {}) if isinstance(episode.get('visual_bible', {}), dict) else {}
+    look_fields = sum(bool(str(bible.get(key, '') or '').strip()) for key in ('tone', 'palette', 'camera_language', 'continuity_rules'))
+    built = bool(scenes and shots)
+    approval, approved = _story_approval(episode)
+    if approved:
+        state_class, state, detail = 'is-approved', 'Approved', 'The saved story package matches your approval.'
+    elif built and approval.get('approved_at'):
+        state_class, state, detail = 'is-review', 'Review changes', 'The story changed after approval. Review and approve the current version.'
+    elif built:
+        state_class, state, detail = 'is-review', 'Ready for review', 'Read the screenplay and shot plan below, then approve this package.'
+    else:
+        state_class, state, detail = 'is-empty', 'Not built yet', 'Build the episode plan to create the screenplay, cast, look, and shot list.'
+    return (
+        f'<section class="story-package-card {state_class}">'
+        f'<div><span>STORY PACKAGE · {html.escape(state.upper())}</span><h3>{html.escape(detail)}</h3>'
+        f'<p>{len(beats)} beats · {len(scenes)} scenes · {len(characters)} characters · {len(shots)} shots · {look_fields}/4 look fields</p></div>'
+        '</section>'
+    )
+
+
+def approve_story_package(value):
+    """Record the first explicit creative approval without starting generation."""
+    if not value:
+        raise ValueError('Choose an episode first.')
+    path, episode = load(value)
+    script = episode.get('script', {}) if isinstance(episode.get('script', {}), dict) else {}
+    scenes = script.get('scenes', []) if isinstance(script.get('scenes', []), list) else []
+    shots = [item for item in episode.get('shots', []) if isinstance(item, dict) and not item.get('archived', False)]
+    if not scenes or not shots:
+        raise ValueError('Build the episode plan before approving its story package.')
+    workflow = episode.setdefault('workflow', {})
+    approvals = workflow.setdefault('approvals', {})
+    approvals['story'] = {
+        'version': 1,
+        'approved_at': core.now_iso(),
+        'signature': _story_package_signature(episode),
+        'scene_count': len(scenes),
+        'shot_count': len(shots),
+    }
+    core.save_episode(path, episode)
+    return story_package_card_html(value), 'Story package approved. Next: finish character references, voices, and the visual style.'
+
+
 def _episode_stage_snapshot(value):
     """Return the small creative state model used by Home.
 
@@ -853,21 +959,25 @@ def _episode_stage_snapshot(value):
     final_video = str(exports.get('final_video', '') or '').strip()
     exported = bool(final_video and (project / final_video).is_file())
 
-    story_ready = bool(scene_count and shots)
+    story_built = bool(scene_count and shots)
+    _, story_ready = _story_approval(episode)
     cast_ready = bool(characters and reference_count)
     production_ready = bool(included and len(rendered) == len(included))
     review_ready = bool(shots and unrated == 0)
     stages = [
-        ('Story', story_ready, f'{scene_count} scene(s) · {len(shots)} shot(s)'),
+        ('Story', story_ready, ('Approved' if story_ready else f'{scene_count} scene(s) · {len(shots)} shot(s)')),
         ('Cast & style', cast_ready, f'{len(characters)} character(s) · {reference_count} reference(s)'),
         ('Production', production_ready, f'{len(rendered)}/{len(included)} shots ready'),
         ('Review', review_ready, 'All shots reviewed' if review_ready else f'{unrated} decision(s) left'),
         ('Export', exported, 'Delivery ready' if exported else 'Waiting for approved cut'),
     ]
 
-    if not story_ready:
+    if not story_built:
         action, workspace = 'Build episode plan', 'create'
         subtitle = 'Turn the premise into a screenplay, cast list, and shot plan.'
+    elif not story_ready:
+        action, workspace = 'Review story package', 'create'
+        subtitle = 'Review the screenplay, cast suggestions, look, and shot plan before approving them.'
     elif not cast_ready:
         action, workspace = 'Finish cast and style', 'characters'
         subtitle = 'Approve character references and the visual identity before rendering.'
@@ -1500,6 +1610,8 @@ def _replay_orchestration_operation(value, job):
             return _draft_single_queue_shot_with_ai(value, replay.get('shot_id', ''), endpoint, model)
         if handler == 'cast_extraction':
             return extract_cast_with_ai(value, endpoint, model)
+        if handler == 'visual_bible_draft':
+            return draft_visual_bible_with_ai(value, endpoint, model)
         raise ValueError(f'No deterministic replay handler is registered for writing operation {handler or "this job"}.')
     if kind == 'visual_take_review':
         replay = payload.get('replay') if isinstance(payload.get('replay'), dict) else {}
@@ -3794,6 +3906,69 @@ def generate_all_scene_coverage_live(value, endpoint='', model=''):
         LOCK.release()
 
 
+def draft_visual_bible_with_ai(value, endpoint='', model=''):
+    """Create a repeatable visual direction from the approved narrative evidence."""
+    if not value:
+        raise ValueError('Choose an episode first.')
+    _, episode = load(value)
+    metadata = episode.get('metadata', {}) if isinstance(episode.get('metadata', {}), dict) else {}
+    plan = episode.get('story_plan', {}) if isinstance(episode.get('story_plan', {}), dict) else {}
+    script = episode.get('script', {}) if isinstance(episode.get('script', {}), dict) else {}
+    scenes = script.get('scenes', []) if isinstance(script.get('scenes', []), list) else []
+    instruction = (
+        'You are the visual director for a grounded live-action adult television drama. '
+        'Return only valid JSON with exactly these string fields: '
+        '{"tone":"genre and performance tone","palette":"color and production design",'
+        '"camera_language":"repeatable framing, lens, and movement rules",'
+        '"continuity_rules":"short concrete wardrobe, geography, prop, and time-of-day rules"}. '
+        'Make the direction practical for landscape 16:9 shots, stable character identity, restrained performances, '
+        'and a small local production. Do not mention AI, models, software, or technical generation settings.'
+    )
+    user = json.dumps({
+        'title': metadata.get('title', 'Untitled episode'),
+        'premise': plan.get('premise', metadata.get('logline', '')),
+        'beats': [
+            {'title': item.get('title', ''), 'summary': item.get('summary', '')}
+            for item in (plan.get('beats', []) or []) if isinstance(item, dict)
+        ],
+        'scenes': [
+            {'heading': item.get('heading', ''), 'action': item.get('action', ''), 'dialogue': item.get('dialogue', '')}
+            for item in scenes[:16] if isinstance(item, dict)
+        ],
+    }, ensure_ascii=False)
+    result, _ = _orchestrated_lmstudio_json(
+        value, endpoint, instruction, user, max_tokens=1200, model=model,
+        operation='visual_bible_draft', replay={'handler': 'visual_bible_draft'},
+    )
+    if not isinstance(result, dict):
+        raise ValueError('The local writer returned no usable visual direction.')
+    keys = ('tone', 'palette', 'camera_language', 'continuity_rules')
+    proposed = {key: str(result.get(key, '') or '').strip()[:1600] for key in keys}
+    if sum(bool(proposed[key]) for key in keys) < 3:
+        raise ValueError('The local writer returned an incomplete visual direction. Retry the story package.')
+
+    path, episode = load(value)
+    existing = episode.get('visual_bible', {}) if isinstance(episode.get('visual_bible', {}), dict) else {}
+    replace_ai_draft = existing.get('source') == 'ai_story_package'
+    saved = {
+        'version': 1,
+        'source': 'ai_story_package',
+        'updated_at': core.now_iso(),
+    }
+    for key in keys:
+        current = str(existing.get(key, '') or '').strip()
+        saved[key] = proposed[key] if replace_ai_draft or not current else current
+    episode['visual_bible'] = saved
+    original_states = {shot.get('id'): shot.get('status', 'draft') for shot in episode.get('shots', [])}
+    for shot in episode.get('shots', []):
+        core.build_preset(path, episode, shot)
+        if original_states.get(shot.get('id')) == 'draft':
+            shot['status'] = 'draft'
+    core.save_episode(path, episode)
+    populated = sum(bool(saved[key]) for key in keys)
+    return f'AI visual direction drafted · {populated}/4 fields ready for review.'
+
+
 def load_visual_bible(value):
     """Load the episode's saved style and continuity direction."""
     defaults = ('', '', '', '')
@@ -4122,8 +4297,9 @@ def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, mo
 
     This intentionally stops before any image, audio, or video generation. It
     persists the story plan, expands it into a screenplay, parses the scene
-    cards, and creates editable shot placeholders so the producer can review
-    the material before spending GPU time.
+    cards, extracts the cast, drafts a visual direction, and creates editable
+    shot placeholders so the producer can review the complete package before
+    spending GPU time.
     """
     if not value:
         raise ValueError('Choose an episode first.')
@@ -4138,20 +4314,129 @@ def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, mo
     if coverage_label not in QUEUE_COVERAGE:
         coverage_label = 'Scaffold · 3 shots per beat'
 
-    # Each stage persists its own record. If a later stage fails, the saved
-    # plan or screenplay remains available for retry instead of being lost.
-    draft_story_plan_with_ai(value, premise_text, float(target_minutes), endpoint, model)
-    _, screenplay, _ = expand_screenplay_from_plan_with_ai(value, endpoint, model)
-    save_script(value, screenplay)
-    queue_status, queue = draft_script_queue(value, coverage_label)
+    # The parent run gives the shared job bar one coherent workflow while each
+    # AI operation continues to persist its own replayable provider record.
+    # A failed or interrupted run with the same inputs resumes from its first
+    # missing artifact instead of repeating completed local-model calls.
+    stages = ['story', 'screenplay', 'cast', 'look', 'shots']
+    requested_settings = {
+        'premise': premise_text,
+        'target_minutes': float(target_minutes),
+        'coverage': coverage_label,
+    }
+    _, starting_episode = load(value)
+    resume_run = next((
+        item for item in reversed(starting_episode.get('batch_runs', []) or [])
+        if isinstance(item, dict)
+        and item.get('kind') == 'story_package'
+        and str(item.get('status', '') or '').casefold() in {'failed', 'interrupted', 'stopped', 'running'}
+        and all((item.get('settings', {}) or {}).get(key) == requested_settings[key] for key in requested_settings)
+    ), None)
+    resumable = set(resume_run.get('completed_shots', []) or []) if resume_run else set()
+    run_settings = dict(requested_settings)
+    if resume_run:
+        run_settings['resumed_from_run'] = resume_run.get('id', '')
+    _, run_id = core.begin_batch_run(
+        value,
+        stages,
+        'Build episode plan',
+        kind='story_package',
+        settings=run_settings,
+    )
+    completed = []
+
+    def mark(stage, message=''):
+        core.update_batch_run(
+            value,
+            run_id,
+            stage=stage,
+            current_shot=stage,
+            completed_shots=list(completed),
+            stage_results={stage: {'status': 'running', 'detail': message}},
+        )
+
+    try:
+        current = load(value)[1]
+        beats_ready = len(current.get('story_plan', {}).get('beats', []) or []) >= 12
+        if 'story' in resumable and beats_ready:
+            completed.append('story')
+        else:
+            mark('story', 'Drafting the episode beats.')
+            draft_story_plan_with_ai(value, premise_text, float(target_minutes), endpoint, model)
+            completed.append('story')
+
+        current = load(value)[1]
+        saved_script = current.get('script', {}) if isinstance(current.get('script', {}), dict) else {}
+        screenplay = str(saved_script.get('text', '') or '')
+        scenes_ready = bool(screenplay.strip() and saved_script.get('scenes'))
+        if 'screenplay' in resumable and scenes_ready:
+            completed.append('screenplay')
+        else:
+            mark('screenplay', 'Expanding the beats into a screenplay.')
+            _, screenplay, _ = expand_screenplay_from_plan_with_ai(value, endpoint, model)
+            save_script(value, screenplay)
+            completed.append('screenplay')
+
+        current = load(value)[1]
+        if 'cast' in resumable and bool(current.get('characters')):
+            completed.append('cast')
+            cast_status = 'Saved cast suggestions restored from the interrupted story package.'
+        else:
+            mark('cast', 'Extracting the cast and continuity direction.')
+            cast_status, _ = extract_cast_with_ai(value, endpoint, model)
+            completed.append('cast')
+
+        current = load(value)[1]
+        bible = current.get('visual_bible', {}) if isinstance(current.get('visual_bible', {}), dict) else {}
+        look_ready = sum(bool(str(bible.get(key, '') or '').strip()) for key in ('tone', 'palette', 'camera_language', 'continuity_rules')) >= 3
+        if 'look' in resumable and look_ready:
+            completed.append('look')
+            look_status = 'Saved visual direction restored from the interrupted story package.'
+        else:
+            mark('look', 'Drafting the episode visual direction.')
+            look_status = draft_visual_bible_with_ai(value, endpoint, model)
+            completed.append('look')
+
+        current = load(value)[1]
+        if 'shots' in resumable and bool(current.get('shots')):
+            completed.append('shots')
+            queue = queue_rows(value)
+        else:
+            mark('shots', 'Creating the editable shot plan.')
+            _, queue = draft_script_queue(value, coverage_label)
+            completed.append('shots')
+        core.update_batch_run(
+            value,
+            run_id,
+            status='completed',
+            stage='story_package',
+            current_shot='',
+            completed_shots=list(completed),
+            stage_results={'story_package': {'status': 'completed', 'detail': 'Ready for review.'}},
+            finished=True,
+        )
+    except Exception as exc:
+        core.update_batch_run(
+            value,
+            run_id,
+            status='failed',
+            current_shot='',
+            completed_shots=list(completed),
+            failed_shots=[next((item for item in stages if item not in completed), 'story_package')],
+            error=str(exc),
+            finished=True,
+        )
+        raise
     _, episode = load(value)
     _, _, scenes = core.load_screenplay(value)
     plan_rows_value = plan_rows(value)
     beat_count = len(episode.get('story_plan', {}).get('beats', []) or [])
     shot_count = len(episode.get('shots', []) or [])
+    cast_count = len(episode.get('characters', {}) or {})
     return (
-        f'Blueprint ready · {beat_count} beats, {len(scenes)} screenplay scenes, and {shot_count} reviewable shots. '
-        'Review the screenplay and queue before generating storyboards, voices, or video.',
+        f'Story package ready · {beat_count} beats, {len(scenes)} screenplay scenes, {cast_count} cast member(s), '
+        f'and {shot_count} reviewable shots. {cast_status} {look_status} '
+        'Review and approve the package before generating character references, voices, storyboards, or video.',
         core.story_plan_markdown(episode),
         screenplay,
         screenplay_scene_rows(scenes),
@@ -7596,6 +7881,7 @@ def build_ui():
     .home-stage {display:flex;gap:9px;align-items:center;border:1px solid #334155;border-radius:12px;background:#111827;padding:12px;color:#cbd5e1}.home-stage.is-ready {border-color:#166534;background:#10251a}.home-stage-mark {display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#334155;font-weight:800}.home-stage.is-ready .home-stage-mark {background:#166534;color:#86efac}.home-stage strong,.home-stage small {display:block}.home-stage small {font-size:10px;color:#94a3b8;margin-top:2px}
     .studio-job-bar {display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #334155;border-radius:13px;background:#111827;margin:0 0 10px;color:#e2e8f0}.studio-job-bar .job-dot {width:9px;height:9px;border-radius:50%;background:#64748b;flex:0 0 auto}.studio-job-bar.is-working .job-dot {background:#f59e0b;box-shadow:0 0 0 5px rgba(245,158,11,.12)}.studio-job-bar.is-warning .job-dot {background:#fb7185}.job-copy {min-width:220px;flex:1}.job-copy strong,.job-copy small {display:block}.job-copy small {font-size:11px;color:#94a3b8;margin-top:2px}.studio-job-bar .job-meter {width:min(260px,28vw)}.job-state {font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em}
     .episode-card-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:10px}.episode-card {display:grid;gap:9px;padding:15px;border:1px solid #334155;border-radius:13px;background:#111827;color:#e2e8f0}.episode-card.is-active {border-color:#d97706;background:#1d1a14}.episode-card div {display:flex;align-items:center;gap:8px}.episode-card span,.episode-card b {font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#fbbf24}.episode-card strong {font-size:15px}.episode-card small,.episode-card time {font-size:11px;color:#94a3b8}.episode-card-empty {padding:20px;border:1px dashed #475569;border-radius:12px;color:#94a3b8}
+    .story-package-card {padding:18px 20px;border:1px solid #334155;border-radius:14px;background:#111827;color:#e2e8f0;margin:8px 0}.story-package-card span {font-size:10px;font-weight:800;letter-spacing:.11em;color:#94a3b8}.story-package-card h3 {font-size:17px;margin:5px 0;color:#f8fafc}.story-package-card p {font-size:12px;color:#94a3b8;margin:0}.story-package-card.is-review {border-color:#a16207;background:#211b10}.story-package-card.is-review span {color:#fbbf24}.story-package-card.is-approved {border-color:#166534;background:#10251a}.story-package-card.is-approved span {color:#86efac}
     @media(max-width:800px){.home-stage-rail{grid-template-columns:1fr 1fr}.home-stage:last-child{grid-column:1/-1}.studio-job-bar .job-meter{display:none}}'''
     theme = gr.themes.Soft(primary_hue='amber', neutral_hue='slate')
     with gr.Blocks(title='Drama Studio • Personal cinema', theme=theme, css=css) as app:
@@ -7605,6 +7891,7 @@ def build_ui():
         startup_episode = gr.State(startup_value)
         startup_dashboard, startup_rows, startup_next = dashboard(startup_value)
         startup_home_summary, startup_home_action, startup_home_stages = home_view(startup_value)
+        startup_story_package = story_package_card_html(startup_value)
         startup_job_bar = shared_job_bar_html(startup_value)
         startup_workflow_image, startup_workflow_rows, startup_workflow_status = workflow_map(startup_value)
         startup_workflow_canvas = _workflow_canvas_html(startup_workflow_rows, startup_workflow_status)
@@ -7666,17 +7953,25 @@ def build_ui():
                 dashboard_table = gr.Dataframe(value=startup_rows, headers=['Area', 'Status', 'Details'], interactive=False, type='array', visible=False)
                 refresh_dashboard_button = gr.Button('Refresh overview', visible=False)
             with gr.Tab('Create', id='create'):
-                gr.Markdown('## From premise to a renderable episode\nStart with the emotional problem, review the beats, then draft a shot queue. The queue is a set of editable placeholders; review each prompt and exact line before using GPU time.')
+                gr.Markdown('## Build the story package\nDescribe the episode once. The local writer will create the beats, screenplay, cast suggestions, visual direction, scenes, and shot plan. Nothing visual is generated until you approve the package.')
+                with gr.Row():
+                    plan_premise = gr.Textbox(label='What happens in this episode?', placeholder='Describe the central problem, characters, stakes, and ending you want. Leave empty to use the saved premise.', lines=4, scale=3)
+                    plan_target = gr.Number(label='Target minutes', value=60, minimum=1, maximum=180, precision=1, scale=1)
+                blueprint_button = gr.Button('Build episode plan', variant='primary')
+                story_package_card = gr.HTML(value=startup_story_package)
+                with gr.Row():
+                    approve_story_button = gr.Button('Approve story package', variant='primary', scale=1)
+                    story_approval_status = gr.Textbox(label='Next step', value='Build or review the story package, then approve it.', interactive=False, scale=3)
                 gr.Markdown('### Screenplay workspace\nPaste or write a screenplay below. Save it to parse scene headings and dialogue into reviewable scene cards, then create draft coverage from those cards. Video generation starts only when you run the supervised production action or generate a selected shot in Review.')
                 screenplay_text = gr.Textbox(label='Episode screenplay', placeholder='INT. APARTMENT KITCHEN - NIGHT\n\nMARA\nI never sent that letter.\n\nELI watches the envelope.', lines=14)
                 with gr.Row():
                     save_screenplay_button = gr.Button('Save & parse screenplay', variant='primary')
-                    ai_screenplay_button = gr.Button('Draft screenplay with local AI')
-                    ai_expand_screenplay_button = gr.Button('Expand plan into screenplay')
-                    draft_screenplay_queue_button = gr.Button('Create draft shots from screenplay')
+                    ai_screenplay_button = gr.Button('Draft screenplay with local AI', visible=False)
+                    ai_expand_screenplay_button = gr.Button('Expand plan into screenplay', visible=False)
+                    draft_screenplay_queue_button = gr.Button('Create draft shots from screenplay', visible=False)
                     screenplay_status = gr.Textbox(label='Screenplay status', interactive=False, scale=2)
                 screenplay_scene_table = gr.Dataframe(headers=['Order', 'Scene heading', 'Location', 'Characters', 'Dialogue'], interactive=False, type='array', label='Parsed scene cards')
-                with gr.Row():
+                with gr.Row(visible=False):
                     coverage_scene = gr.Dropdown(choices=[], label='Scene for AI coverage', info='Choose a saved scene, then generate a tailored coverage package for it.', scale=3)
                     ai_coverage_button = gr.Button('Generate AI scene coverage', scale=1)
                 with gr.Accordion('Episode visual bible', open=False):
@@ -7715,25 +8010,22 @@ def build_ui():
                             scene_continuity_apply_button = gr.Button('Apply to scene', variant='secondary', scale=1)
                         scene_continuity_status = gr.Textbox(label='Scene continuity pass', value='Choose a scene to review its continuity package.', interactive=False)
                         scene_continuity_table = gr.Dataframe(headers=['Scene', 'Shots', 'In cut', 'Location', 'Props', 'State'], value=[], interactive=False, type='array', label='Scene continuity board')
-                with gr.Row():
-                    plan_premise = gr.Textbox(label='Episode premise', placeholder='Leave empty to use the episode premise above.', lines=3, scale=3)
-                    plan_target = gr.Number(label='Target minutes', value=60, minimum=1, maximum=180, precision=1, scale=1)
-                with gr.Row():
+                with gr.Row(visible=False):
                     lmstudio_endpoint = gr.Textbox(label='Local LM Studio endpoint', value='http://127.0.0.1:1234', info='Optional local text-model server. Nothing is sent to the internet.', scale=3)
                     lmstudio_model = gr.Dropdown(choices=[], label='Local AI model', info='Test the endpoint to discover loaded models, then save the selected id.', allow_custom_value=True, scale=2)
                     lmstudio_test_button = gr.Button('Test local AI', scale=1)
                     save_ai_button = gr.Button('Save AI settings', scale=1)
                     ai_plan_button = gr.Button('Draft beats with local AI')
                     ai_queue_button = gr.Button('Draft queued shots with local AI')
-                lmstudio_status = gr.Textbox(label='Local AI status', value='Test the endpoint before asking the text model to draft.', interactive=False)
-                with gr.Row():
+                lmstudio_status = gr.Textbox(label='Local AI status', value='Test the endpoint before asking the text model to draft.', interactive=False, visible=False)
+                with gr.Row(visible=False):
                     ai_coverage_preflight_button = gr.Button('Preflight AI coverage', scale=1)
                     ai_coverage_all_button = gr.Button('Generate AI coverage pass', variant='secondary', scale=2)
                     ai_coverage_pause_button = gr.Button('Pause coverage')
                     ai_coverage_resume_button = gr.Button('Resume coverage')
                     ai_coverage_cancel_button = gr.Button('Stop coverage', variant='stop')
-                ai_coverage_batch_status = gr.Textbox(label='AI scene coverage pass', value='Preflight the screenplay before generating tailored coverage.', interactive=False)
-                ai_coverage_preflight_table = gr.Dataframe(headers=['Scene', 'Scene id', 'Result', 'Details'], interactive=False, type='array', label='AI scene coverage readiness')
+                ai_coverage_batch_status = gr.Textbox(label='AI scene coverage pass', value='Preflight the screenplay before generating tailored coverage.', interactive=False, visible=False)
+                ai_coverage_preflight_table = gr.Dataframe(headers=['Scene', 'Scene id', 'Result', 'Details'], interactive=False, type='array', label='AI scene coverage readiness', visible=False)
                 with gr.Accordion('AI shot direction pass · local writer', open=False):
                     gr.Markdown('Draft filmable action, dialogue, camera direction, and continuity notes for a long queue one shot at a time. Existing AI direction is skipped by default. Each result is saved before the next call so a paused or stopped pass can resume safely.')
                     with gr.Row():
@@ -7745,14 +8037,12 @@ def build_ui():
                         ai_draft_cancel_button = gr.Button('Stop', variant='stop')
                     ai_draft_batch_status = gr.Textbox(label='AI shot direction pass', value='Run preflight before drafting a long queue.', interactive=False)
                     ai_draft_preflight_table = gr.Dataframe(headers=AI_DRAFT_HEADERS, interactive=False, type='array', label='AI shot direction readiness')
-                queue_coverage = gr.Dropdown(list(QUEUE_COVERAGE.keys()), value='Scaffold · 3 shots per beat', label='Queue coverage', info='Scaffold is a reviewable starter. Target coverage creates enough five-second placeholders to approximate each beat length.')
-                with gr.Row():
-                    blueprint_button = gr.Button('Build episode blueprint', variant='primary', scale=2)
-                    blueprint_hint = gr.Markdown('Uses the local writer for beats and screenplay, then saves editable shot placeholders. It does not start GPU generation.')
-                with gr.Row():
+                queue_coverage = gr.Dropdown(list(QUEUE_COVERAGE.keys()), value='Scaffold · 3 shots per beat', label='Queue coverage', info='Scaffold is a reviewable starter. Target coverage creates enough five-second placeholders to approximate each beat length.', visible=False)
+                blueprint_hint = gr.Markdown('Build episode plan uses the local writer for the narrative, cast, and visual direction, then saves editable shot placeholders. It does not start image, voice, or video generation.')
+                with gr.Row(visible=False):
                     batch_scope = gr.Dropdown(list(BATCH_SCOPES), value=BATCH_SCOPES[0], label='Batch scope', info='Choose all unfinished shots, only unrendered shots, only errors, or only shots included in the cut.', scale=2)
                     batch_scene = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Batch scene', info='Limit preflight and rendering to one scene without changing the episode cut.', scale=2)
-                with gr.Row():
+                with gr.Row(visible=False):
                     plan_button = gr.Button('Create / refresh story plan', variant='primary')
                     draft_queue_button = gr.Button('Draft shot queue from beats')
                     queue_preflight_button = gr.Button('Preflight entire queue')
@@ -7784,19 +8074,19 @@ def build_ui():
                         storyboard_cancel_button = gr.Button('Stop', variant='stop')
                     storyboard_batch_status = gr.Textbox(label='Storyboard pass', value='Run storyboard preflight before generating a planning pass.', interactive=False)
                     storyboard_preflight_table = gr.Dataframe(headers=['Shot', 'State', 'Result', 'Details'], interactive=False, type='array', label='Storyboard readiness')
-                with gr.Row():
+                with gr.Row(visible=False):
                     queue_shot = gr.Dropdown(choices=[], label='Queued shot to inspect', info='Pick a shot, open it, then switch to Review for detailed direction and takes.')
                     load_queue_button = gr.Button('Open in Review')
                 story_plan_preview = gr.Markdown('Choose an episode to begin.')
                 beat_table = gr.Dataframe(headers=['Order', 'Beat', 'Summary', 'Minutes', 'State'], interactive=True, type='array', label='Editable story beats')
-                save_beats_button = gr.Button('Save beat edits')
+                save_beats_button = gr.Button('Save beat edits', visible=False)
                 queue_table = gr.Dataframe(headers=['Order', 'Beat', 'Shot', 'Type', 'State', 'Seconds', 'Dialogue'], interactive=False, label='Render queue')
-                queue_preflight_status = gr.Textbox(label='Queue preflight', value='Run a whole-queue check before starting a batch.', interactive=False)
-                queue_preflight_table = gr.Dataframe(headers=['Shot', 'State', 'Result', 'Details'], interactive=False, type='array', label='Batch readiness')
-                batch_history_status = gr.Textbox(label='Batch history', value='No batch runs recorded for this episode.', interactive=False)
-                batch_history_table = gr.Dataframe(headers=['Run', 'Status', 'Shots', 'Started', 'Finished', 'Scope', 'Details'], interactive=False, type='array', label='Recent batch runs')
-                continuity_output = gr.Markdown('Run a continuity check before rendering.')
-                with gr.Row():
+                queue_preflight_status = gr.Textbox(label='Queue preflight', value='Run a whole-queue check before starting a batch.', interactive=False, visible=False)
+                queue_preflight_table = gr.Dataframe(headers=['Shot', 'State', 'Result', 'Details'], interactive=False, type='array', label='Batch readiness', visible=False)
+                batch_history_status = gr.Textbox(label='Batch history', value='No batch runs recorded for this episode.', interactive=False, visible=False)
+                batch_history_table = gr.Dataframe(headers=['Run', 'Status', 'Shots', 'Started', 'Finished', 'Scope', 'Details'], interactive=False, type='array', label='Recent batch runs', visible=False)
+                continuity_output = gr.Markdown('Run a continuity check before rendering.', visible=False)
+                with gr.Row(visible=False):
                     check_continuity_button = gr.Button('Run continuity check')
                     ai_continuity_button = gr.Button('AI continuity review')
             with gr.Tab('Review', id='review'):
@@ -8203,6 +8493,7 @@ def build_ui():
         ui_refresh_timer.tick(home_view, project, home_outputs, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
         system_check_button.click(runtime_diagnostics, outputs=runtime_outputs).then(
             run_provider_benchmark,
             project,
@@ -8270,6 +8561,7 @@ def build_ui():
         project.change(home_view, project, home_outputs, queue=False, show_progress='hidden')
         project.change(shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden')
         project.change(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
+        project.change(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
         project.change(load_ai_settings_and_discover, project, [lmstudio_endpoint, lmstudio_model, lmstudio_status])
         project.change(cast_ai_state, project, [cast_ai_table, cast_ai_status])
         project.change(load_comfyui_settings, project, [comfy_endpoint, comfy_checkpoint, comfy_identity_mode])
@@ -8384,7 +8676,16 @@ def build_ui():
              [screenplay_status, story_plan_preview, screenplay_text, screenplay_scene_table, queue_table, beat_table],
         ).then(guard(board), [project, selected], board_outputs).then(screenplay_scene_options, project, coverage_scene).then(
             queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]
-        ).then(cast_ai_state, project, [cast_ai_table, cast_ai_status]).then(dashboard, project, dashboard_outputs).then(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas)
+        ).then(cast_ai_state, project, [cast_ai_table, cast_ai_status]).then(
+            load_visual_bible, project, [bible_tone, bible_palette, bible_camera, bible_continuity]
+        ).then(story_package_card_html, project, story_package_card).then(home_view, project, home_outputs).then(
+            dashboard, project, dashboard_outputs
+        ).then(workflow_map, project, workflow_outputs).then(workflow_canvas_html, project, workflow_canvas)
+        approve_story_button.click(
+            guard(approve_story_package),
+            project,
+            [story_package_card, story_approval_status],
+        ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards)
         ai_queue_button.click(guard(draft_queue_with_ai), [project, lmstudio_endpoint, lmstudio_model], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         draft_queue_button.click(guard(draft_story_queue), [project, queue_coverage], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         save_beats_button.click(guard(save_story_plan), [project, beat_table], [status, story_plan_preview, beat_table, queue_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])

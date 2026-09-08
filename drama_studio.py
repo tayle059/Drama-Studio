@@ -162,6 +162,8 @@ def migrate_episode(episode: dict[str, Any]) -> dict[str, Any]:
     workflow = dict(workflow) if isinstance(workflow, dict) else {}
     merged_workflow = dict(DEFAULT_WORKFLOW)
     merged_workflow.update(workflow)
+    approvals = merged_workflow.get('approvals', {})
+    merged_workflow['approvals'] = dict(approvals) if isinstance(approvals, dict) else {}
     episode['workflow'] = merged_workflow
     episode.setdefault('created_at', now_iso())
     episode.setdefault('updated_at', now_iso())
@@ -451,7 +453,7 @@ def new_project(
             "landscape": True,
             "fictional_adult_characters": True,
         },
-        "workflow": dict(DEFAULT_WORKFLOW),
+        "workflow": {**DEFAULT_WORKFLOW, "approvals": {}},
         "ai": {
             "provider": "lmstudio",
             "endpoint": "http://127.0.0.1:1234",

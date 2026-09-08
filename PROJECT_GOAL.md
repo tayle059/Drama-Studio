@@ -129,19 +129,18 @@ action and no more than two visible secondary actions.
 
 ## Current priority
 
-Version 0.99.12 completed the first shell cleanup: Home has one next action,
-technical diagnostics are isolated, export is contained, and one persistent job
-bar reports AI activity. The immediate priority is now the guided story
-workflow:
+Version 0.99.13 has the guided story entry point and the first durable creative
+approval. **Build episode plan** now chains beats, screenplay, cast extraction,
+visual direction, and the editable shot scaffold. Story approval stores a
+content fingerprint and automatically returns to review after a creative edit.
+The immediate priority is to finish the guided story workflow:
 
-1. combine premise, beats, screenplay, cast extraction, visual bible, coverage,
-   and shot direction behind **Build episode plan**;
-2. persist the combined run as one recoverable workflow with clear stage
+1. add tailored scene coverage and shot direction to **Build episode plan**;
+2. persist the complete combined run as one recoverable workflow with clear stage
    progress;
-3. present the outputs as one editable story package;
-4. add the first creative approval record, **Approve story and continue**;
-5. keep individual writing passes available only in Advanced mode;
-6. preserve the current tested generation functions and episode data while the
+3. refine the editable story package around screenplay, cast, look, and shots;
+4. move individual writing passes into an explicit Advanced mode;
+5. preserve the current tested generation functions and episode data while the
    new workflow replaces the existing Create screen.
 
 The detailed migration and acceptance criteria live in

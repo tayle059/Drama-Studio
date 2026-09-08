@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$version = '0.99.12'
+$version = '0.99.13'
 $source = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $launcher = Join-Path $PSScriptRoot 'DramaStudio.Launcher'
 $stage = Join-Path $source 'dist\Drama Studio'
@@ -23,6 +23,7 @@ Copy-Item -LiteralPath (Join-Path $source 'benchmark.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'model_setup.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'model_setup_report.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'model_registry.json') -Destination $stage
+Copy-Item -LiteralPath (Join-Path $source 'requirements.txt') -Destination $stage
 if (Test-Path (Join-Path $source 'setup_comfyui.ps1')) { Copy-Item -LiteralPath (Join-Path $source 'setup_comfyui.ps1') -Destination $stage }
 if (Test-Path (Join-Path $source 'model_paths.json')) { Copy-Item -LiteralPath (Join-Path $source 'model_paths.json') -Destination $stage }
 Copy-Item -LiteralPath (Join-Path $source 'PROJECT_GOAL.md') -Destination $stage

@@ -2278,12 +2278,27 @@ MARA follows him outside, holding the unopened envelope.'''
         with patch.object(
             app.urllib.request,
             'urlopen',
-            side_effect=[Response(json.dumps({'beats': beats})), Response(screenplay)],
+            side_effect=[
+                Response(json.dumps({'beats': beats})),
+                Response(screenplay),
+                Response(json.dumps({'characters': [{
+                    'name': 'Mara',
+                    'appearance': 'Adult woman with dark wavy hair and a green sweater.',
+                    'voice_direction': 'Low, restrained voice with careful pauses.',
+                    'voice_id': 'voice-mara',
+                }]})),
+                Response(json.dumps({
+                    'tone': 'Grounded intimate family drama with restrained performances.',
+                    'palette': 'Warm amber practicals against faded teal night shadows.',
+                    'camera_language': 'Patient medium shots with gentle push-ins at emotional turns.',
+                    'continuity_rules': 'Mara keeps the green sweater; preserve screen direction between scenes.',
+                })),
+            ],
         ) as request:
             status, markdown, drafted, scene_rows, queue, beat_rows = app.build_episode_blueprint_with_ai(
                 'test', 'A secret arrives at the wrong door.', 60, 'http://127.0.0.1:1234', 'local-drama-7b'
             )
-        self.assertIn('Blueprint ready', status)
+        self.assertIn('Story package ready', status)
         self.assertIn('12 beats', status)
         self.assertIn('AI beat 1', markdown)
         self.assertEqual(drafted, screenplay)
@@ -2294,7 +2309,58 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertEqual(episode['script']['text'], screenplay)
         self.assertEqual(len(episode['story_plan']['beats']), 12)
         self.assertEqual(len(episode['shots']), 36)
-        self.assertEqual(request.call_count, 2)
+        self.assertIn('mara', episode['characters'])
+        self.assertEqual(episode['visual_bible']['source'], 'ai_story_package')
+        self.assertEqual(request.call_count, 4)
+
+        card, approval_status = app.approve_story_package('test')
+        self.assertIn('APPROVED', card)
+        self.assertIn('Next: finish character references', approval_status)
+        self.assertEqual(app._episode_stage_snapshot('test')['action'], 'Finish cast and style')
+
+        app.save_script('test', screenplay + '\n\nMARA\nEverything has changed.')
+        self.assertIn('REVIEW CHANGES', app.story_package_card_html('test'))
+        self.assertEqual(app._episode_stage_snapshot('test')['action'], 'Review story package')
+
+    def test_story_package_resume_reuses_completed_saved_stages(self):
+        premise = 'A secret arrives at the wrong door.'
+        app.core.create_story_plan('test', premise, 60)
+        screenplay = 'INT. KITCHEN - NIGHT\n\nMARA\nI kept the letter.'
+        app.save_script('test', screenplay)
+        app.save_cast('test', 'Mara', 'Adult woman in a green sweater.', 'Low restrained voice.', None)
+        app.save_visual_bible('test', 'Grounded drama', 'Warm amber', 'Patient medium shots', 'Keep the letter sealed.')
+        app.draft_script_queue('test', 'Scaffold · 3 shots per beat')
+        _, run_id = app.core.begin_batch_run(
+            'test',
+            ['story', 'screenplay', 'cast', 'look', 'shots'],
+            'Build episode plan',
+            kind='story_package',
+            settings={'premise': premise, 'target_minutes': 60.0, 'coverage': 'Scaffold · 3 shots per beat'},
+        )
+        app.core.update_batch_run(
+            'test', run_id, status='failed',
+            completed_shots=['story', 'screenplay', 'cast', 'look', 'shots'],
+            failed_shots=['story_package'], error='The app closed before the final checkpoint.', finished=True,
+        )
+
+        with patch.object(app, 'draft_story_plan_with_ai') as story, \
+                patch.object(app, 'expand_screenplay_from_plan_with_ai') as expand, \
+                patch.object(app, 'extract_cast_with_ai') as cast, \
+                patch.object(app, 'draft_visual_bible_with_ai') as look:
+            status, _, restored_screenplay, _, queue, _ = app.build_episode_blueprint_with_ai(
+                'test', premise, 60, 'http://127.0.0.1:1234', 'local-drama-7b'
+            )
+        story.assert_not_called()
+        expand.assert_not_called()
+        cast.assert_not_called()
+        look.assert_not_called()
+        self.assertIn('Story package ready', status)
+        self.assertEqual(restored_screenplay, screenplay)
+        self.assertTrue(queue)
+        _, episode = app.load('test')
+        latest = episode['batch_runs'][-1]
+        self.assertEqual(latest['status'], 'completed')
+        self.assertEqual(latest['settings']['resumed_from_run'], run_id)
 
     def test_local_ai_extracts_cast_and_preserves_manual_entries(self):
         app.save_cast('test', 'Mara', 'Manual green sweater and silver ring.', 'Manual quiet voice.', None, voice_id='voice-mara')
@@ -2397,10 +2463,19 @@ MARA follows him outside, holding the unopened envelope.'''
         Image.new('RGB', (96, 96), '#d97706').save(reference)
         app.core.save_screenplay('test', 'INT. KITCHEN - NIGHT\n\nMARA\nI kept the letter.')
         app.core.add_shot(self.project, 'first', 'Kitchen', 'dialogue', 'Mara waits.', dialogue='I kept it.')
+        # Cast entries are drafted (name/description) as part of the story package,
+        # before approval -- mirroring what extract_cast_with_ai produces.
+        app.save_cast('test', 'Mara', 'Green sweater', '', '')
+        _, action, _ = app.home_view('test')
+        self.assertEqual(action, 'Review story package')
+        self.assertEqual(app.next_home_workspace('test'), 'create')
+        app.approve_story_package('test')
         _, action, _ = app.home_view('test')
         self.assertEqual(action, 'Finish cast and style')
         self.assertEqual(app.next_home_workspace('test'), 'characters')
-        app.save_cast('test', 'Mara', 'Green sweater', 'Quiet voice', str(reference), voice_id='voice-mara')
+        # Adding the reference image and voice is Cast & Style work (gate 2) and
+        # must not re-invalidate the already-approved story package (gate 1).
+        app.save_cast('test', 'Mara', 'Green sweater', 'Quiet voice', str(reference), selected='mara', voice_id='voice-mara')
         _, action, _ = app.home_view('test')
         self.assertEqual(action, 'Continue production')
         self.assertEqual(app.next_home_workspace('test'), 'create')
