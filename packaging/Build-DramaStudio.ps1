@@ -27,6 +27,7 @@ Copy-Item -LiteralPath (Join-Path $source 'requirements.txt') -Destination $stag
 if (Test-Path (Join-Path $source 'setup_comfyui.ps1')) { Copy-Item -LiteralPath (Join-Path $source 'setup_comfyui.ps1') -Destination $stage }
 if (Test-Path (Join-Path $source 'model_paths.json')) { Copy-Item -LiteralPath (Join-Path $source 'model_paths.json') -Destination $stage }
 Copy-Item -LiteralPath (Join-Path $source 'PROJECT_GOAL.md') -Destination $stage
+Copy-Item -LiteralPath (Join-Path $source 'UX_CLEANUP_PLAN.md') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'README.md') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-DesktopShortcut.ps1') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-DramaStudio.ps1') -Destination $stage
