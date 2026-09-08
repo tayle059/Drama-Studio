@@ -29,9 +29,10 @@ editor, data tables, queue controls, and individual passes stay inside a real
 collapsed advanced inspector until you select **Show advanced tools**, so the
 guided path remains readable without removing the existing production controls.
 
-Characters follows the same pattern: the approval card and identity editor are
-always visible, while cast extraction, ComfyUI reference generation, and the
-Qwen3-TTS voice lab appear after selecting **Show advanced character tools**.
+Characters follows the same pattern: the approval card, identity editor, and
+reference board are always visible, while cast extraction, ComfyUI reference
+generation, and the Qwen3-TTS voice lab stay inside a collapsed inspector until
+you select **Show advanced character tools**.
 The default Characters view also includes a compact board that groups each
 character's reference, appearance, voice direction, shot usage, and linked
 locations or props, followed by the shared visual language.

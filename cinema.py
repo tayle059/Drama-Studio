@@ -1029,6 +1029,11 @@ def advanced_character_tools_style(show=False):
     return '<style>.advanced-character-panel{display:none!important}</style>'
 
 
+def advanced_character_tools_visibility(show=False):
+    """Keep the optional character labs closed until the user opens them."""
+    return advanced_character_tools_style(show), gr.Column(visible=bool(show))
+
+
 def advanced_review_tools_style(show=False):
     """Hide the detailed shot inspector until a shot needs hands-on editing."""
     if show:
@@ -1046,6 +1051,17 @@ def advanced_export_tools_style(show=False):
 def advanced_review_tools_visibility(show=False):
     """Update both the review panel visibility and its fallback CSS guard."""
     return advanced_review_tools_style(show), gr.Column(visible=bool(show))
+
+
+def advanced_review_tools_visibility_all(show=False):
+    """Open both the review labs and detailed shot inspector together."""
+    visible = bool(show)
+    return advanced_review_tools_style(show), gr.Column(visible=visible), gr.Column(visible=visible)
+
+
+def advanced_export_tools_visibility(show=False):
+    """Keep editorial and delivery internals closed until explicitly opened."""
+    return advanced_export_tools_style(show), gr.Column(visible=bool(show))
 
 
 def approve_story_package(value):
@@ -9168,37 +9184,38 @@ def build_ui():
                             take_rating = gr.Dropdown(list(TAKE_RATINGS), value='Unrated', label='Take decision', scale=1)
                             take_review_notes = gr.Textbox(label='Review notes', placeholder='Continuity, performance, lip sync, or edit note…', scale=2)
                             save_take_review_button = gr.Button('Save review', scale=1)
-                        with gr.Accordion('AI visual review · Qwen3.8-27B', open=False, elem_classes=['advanced-review-panel']):
-                            gr.Markdown('Send one representative frame to the configured local LM Studio vision model. The result is saved against this take with its frame, focus, model, and orchestrator job so the editorial decision can be reproduced.')
-                            with gr.Row():
-                                visual_review_focus = gr.Dropdown(list(VISUAL_REVIEW_FOCUSES), value=VISUAL_REVIEW_FOCUSES[0], label='Review focus', scale=2)
-                                visual_review_button = gr.Button('Run AI visual review', variant='secondary', scale=1)
-                            visual_review_status = gr.Textbox(label='Visual review status', value='Choose a rendered take, then run the local visual review.', interactive=False)
-                            visual_review_output = gr.Markdown()
-                        with gr.Accordion('Episode AI review pass · Qwen3.8-27B', open=False, elem_classes=['advanced-review-panel']):
-                            gr.Markdown('Review the current rendered take for every shot in order. The pass extracts one representative frame per shot, saves each review with its output fingerprint, and uses the same pause, resume, and safe-stop behavior as the other supervised passes.')
-                            with gr.Row():
-                                visual_review_scope = gr.Dropdown(list(VISUAL_REVIEW_SCOPES), value=VISUAL_REVIEW_SCOPES[0], label='Review scope', scale=2)
-                                visual_review_batch_preflight_button = gr.Button('Preflight review pass', scale=1)
-                                visual_review_batch_button = gr.Button('Run episode review pass', variant='secondary', scale=1)
-                                visual_review_batch_pause_button = gr.Button('Pause')
-                                visual_review_batch_resume_button = gr.Button('Resume')
-                                visual_review_batch_cancel_button = gr.Button('Stop', variant='stop')
-                            visual_review_batch_status = gr.Textbox(label='Episode visual review pass', value='Run review preflight after rendering shots.', interactive=False)
-                            visual_review_batch_table = gr.Dataframe(headers=['Shot', 'Shot id', 'Result', 'Details'], value=[], interactive=False, type='array', label='Episode review readiness')
-                        with gr.Row(elem_classes=['advanced-review-panel']):
-                            compare_takes = gr.Button('Compare takes')
-                            take_board_status = gr.Textbox(label='Take review', interactive=False, scale=2)
-                        take_board = gr.Image(label='Take comparison', type='filepath', interactive=False, height=240, elem_classes=['advanced-review-panel'])
-                        with gr.Accordion('AI storyboard still · ComfyUI', open=False, elem_classes=['advanced-review-panel']):
-                            gr.Markdown('Generate a landscape SDXL frame from the saved shot direction before using video time. The endpoint, checkpoint, and identity mode come from **Characters → Generate a local character reference**; the still is saved with its prompt, seed, reference, and provider job.')
-                            with gr.Row():
-                                shot_storyboard_generate_button = gr.Button('Generate storyboard still', variant='secondary', scale=1)
-                                shot_storyboard_status = gr.Textbox(label='Storyboard still', value='Select a shot, then generate a planning frame.', interactive=False, scale=3)
-                            shot_storyboard_frame = gr.Image(label='Selected shot storyboard', type='filepath', interactive=False, height=240)
-                        with gr.Row(elem_classes=['advanced-review-panel']):
-                            capture_frame = gr.Dropdown(['First frame', 'Last frame'], value='First frame', label='Capture frame', scale=1)
-                            capture_frame_button = gr.Button('Save frame to cast', scale=1)
+                        with gr.Column(visible=False) as review_labs_column:
+                            with gr.Accordion('AI visual review · Qwen3.8-27B', open=False, elem_classes=['advanced-review-panel']):
+                                gr.Markdown('Send one representative frame to the configured local LM Studio vision model. The result is saved against this take with its frame, focus, model, and orchestrator job so the editorial decision can be reproduced.')
+                                with gr.Row():
+                                    visual_review_focus = gr.Dropdown(list(VISUAL_REVIEW_FOCUSES), value=VISUAL_REVIEW_FOCUSES[0], label='Review focus', scale=2)
+                                    visual_review_button = gr.Button('Run AI visual review', variant='secondary', scale=1)
+                                visual_review_status = gr.Textbox(label='Visual review status', value='Choose a rendered take, then run the local visual review.', interactive=False)
+                                visual_review_output = gr.Markdown()
+                            with gr.Accordion('Episode AI review pass · Qwen3.8-27B', open=False, elem_classes=['advanced-review-panel']):
+                                gr.Markdown('Review the current rendered take for every shot in order. The pass extracts one representative frame per shot, saves each review with its output fingerprint, and uses the same pause, resume, and safe-stop behavior as the other supervised passes.')
+                                with gr.Row():
+                                    visual_review_scope = gr.Dropdown(list(VISUAL_REVIEW_SCOPES), value=VISUAL_REVIEW_SCOPES[0], label='Review scope', scale=2)
+                                    visual_review_batch_preflight_button = gr.Button('Preflight review pass', scale=1)
+                                    visual_review_batch_button = gr.Button('Run episode review pass', variant='secondary', scale=1)
+                                    visual_review_batch_pause_button = gr.Button('Pause')
+                                    visual_review_batch_resume_button = gr.Button('Resume')
+                                    visual_review_batch_cancel_button = gr.Button('Stop', variant='stop')
+                                visual_review_batch_status = gr.Textbox(label='Episode visual review pass', value='Run review preflight after rendering shots.', interactive=False)
+                                visual_review_batch_table = gr.Dataframe(headers=['Shot', 'Shot id', 'Result', 'Details'], value=[], interactive=False, type='array', label='Episode review readiness')
+                            with gr.Row(elem_classes=['advanced-review-panel']):
+                                compare_takes = gr.Button('Compare takes')
+                                take_board_status = gr.Textbox(label='Take review', interactive=False, scale=2)
+                            take_board = gr.Image(label='Take comparison', type='filepath', interactive=False, height=240, elem_classes=['advanced-review-panel'])
+                            with gr.Accordion('AI storyboard still · ComfyUI', open=False, elem_classes=['advanced-review-panel']):
+                                gr.Markdown('Generate a landscape SDXL frame from the saved shot direction before using video time. The endpoint, checkpoint, and identity mode come from **Characters → Generate a local character reference**; the still is saved with its prompt, seed, reference, and provider job.')
+                                with gr.Row():
+                                    shot_storyboard_generate_button = gr.Button('Generate storyboard still', variant='secondary', scale=1)
+                                    shot_storyboard_status = gr.Textbox(label='Storyboard still', value='Select a shot, then generate a planning frame.', interactive=False, scale=3)
+                                shot_storyboard_frame = gr.Image(label='Selected shot storyboard', type='filepath', interactive=False, height=240)
+                            with gr.Row(elem_classes=['advanced-review-panel']):
+                                capture_frame = gr.Dropdown(['First frame', 'Last frame'], value='First frame', label='Capture frame', scale=1)
+                                capture_frame_button = gr.Button('Save frame to cast', scale=1)
                         use = gr.Button('Use this take in the episode')
                         table = gr.Dataframe(headers=['Shot', 'Scene', 'State', 'Cut', 'Seconds', 'Dialogue', 'Audio', 'Resolution', 'Review'], interactive=False, label='Episode shot board')
                         gr.Markdown('### Visual shot strip')
@@ -9322,53 +9339,54 @@ def build_ui():
                 gr.Markdown('Reference boards and voice direction are enough to approve the cast. Open the optional labs only when you want the local models to generate more assets.')
                 character_tools_toggle = gr.Checkbox(label='Show advanced character tools', value=False, info='Open AI cast extraction, reference generation, and the voice lab.')
                 character_tools_style = gr.HTML(value=advanced_character_tools_style(False))
-                with gr.Accordion('AI cast pass · screenplay to editable characters', open=False, elem_classes=['advanced-character-panel']):
-                    gr.Markdown('Use the saved local LM Studio writer to extract named screenplay characters and conservative, repeatable appearance and voice direction. Existing manual cast entries are preserved. New entries are saved without images so you can review them before generating identity references.')
-                    with gr.Row():
-                        cast_ai_button = gr.Button('Extract cast from screenplay', variant='secondary', scale=2)
-                        cast_ai_status = gr.Textbox(label='AI cast pass status', value='Save a screenplay, then run the local AI cast pass.', interactive=False, scale=3)
-                    cast_ai_table = gr.Dataframe(headers=CAST_AI_HEADERS, value=[], interactive=False, type='array', label='AI cast review')
                 cast_gallery = gr.Gallery(label='Reference board', columns=4, height=220, object_fit='cover', interactive=False)
-                with gr.Accordion('Generate a local character reference with ComfyUI', open=False, elem_classes=['advanced-character-panel']):
-                    gr.Markdown('Use SDXL for fast references, IP-Adapter or PhotoMaker after saving a primary reference, and FLUX.2 Klein for a slower quality pass. All enabled engines run locally and save their prompt, seed, model, references, and provider job into the episode board.')
-                    with gr.Row():
-                        comfy_endpoint = gr.Textbox(label='ComfyUI endpoint', value='http://127.0.0.1:8188', scale=2)
-                        comfy_checkpoint = gr.Dropdown(label='SDXL checkpoint (SDXL modes)', value='sd_xl_base_1.0.safetensors', allow_custom_value=True, scale=2)
-                        comfy_checkpoints_button = gr.Button('Discover checkpoints', scale=1)
-                        comfy_save_button = gr.Button('Save still settings', scale=1)
-                    comfy_identity_mode = gr.Dropdown(
-                        ['SDXL baseline', 'SDXL + IP-Adapter identity', 'SDXL + PhotoMaker identity', 'FLUX.2 Klein quality'],
-                        value='SDXL baseline',
-                        label='Reference method',
-                        info='IP-Adapter and PhotoMaker reuse a saved primary reference. FLUX.2 Klein uses its local Qwen encoder and VAE for a quality pass.',
-                    )
-                    comfy_prompt = gr.Textbox(label='Reference prompt', placeholder='Leave empty to build one from the character description.', lines=4)
-                    comfy_negative = gr.Textbox(label='Negative prompt', value='cartoon, illustration, distorted face, extra fingers, text, watermark', lines=2)
-                    with gr.Row():
-                        comfy_width = gr.Dropdown([512, 768, 1024], value=768, label='Width')
-                        comfy_height = gr.Dropdown([512, 768, 1024], value=768, label='Height')
-                        comfy_seed = gr.Number(value=42025, precision=0, label='Seed')
-                        comfy_primary = gr.Checkbox(value=True, label='Make primary reference')
-                    with gr.Row():
-                        comfy_generate_button = gr.Button('Generate local reference', variant='primary')
-                        comfy_status = gr.Textbox(label='Reference generation status', interactive=False, scale=3)
-                with gr.Accordion('Voice lab · Qwen3-TTS', open=False, elem_classes=['advanced-character-panel']):
-                    gr.Markdown('Generate a reusable voice design or clone locally. Point this at an already downloaded Qwen3-TTS model directory; model downloads are disabled unless you explicitly enable them. Use only audio you have permission to clone.')
-                    with gr.Row():
-                        voice_mode = gr.Dropdown(['Voice design', 'Voice clone'], value='Voice design', label='Voice mode')
-                        voice_language = gr.Dropdown(['Auto', 'English', 'Chinese', 'Japanese', 'Korean', 'French', 'German', 'Spanish', 'Portuguese', 'Russian'], value='English', label='Language')
-                        voice_model_ref = gr.Textbox(label='Local model directory or Hugging Face id', value=_local_model_reference('voice-qwen3-tts-1.7b-voicedesign', 'Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign'), scale=2)
-                        voice_allow_download = gr.Checkbox(value=False, label='Allow model download')
-                    voice_text = gr.Textbox(label='Spoken text', placeholder='A short line for this character.', lines=3)
-                    voice_instruction = gr.Textbox(label='Voice description / acting direction', placeholder='Low, calm American voice; restrained worry, then a breath of relief.', lines=2)
-                    with gr.Row():
-                        voice_reference_audio = gr.Audio(label='Reference audio for clone mode', sources=['upload'], type='filepath', scale=2)
-                        voice_reference_text = gr.Textbox(label='Reference transcript', placeholder='Exact words spoken in the reference audio.', lines=3, scale=2)
-                        voice_x_vector = gr.Checkbox(value=False, label='X-vector only')
-                    with gr.Row():
-                        voice_generate_button = gr.Button('Generate character voice', variant='primary')
-                        voice_status = gr.Textbox(label='Voice generation status', interactive=False, scale=3)
-                    voice_preview = gr.Audio(label='Generated voice preview', type='filepath', interactive=False)
+                with gr.Column(visible=False) as character_advanced_column:
+                    with gr.Accordion('AI cast pass · screenplay to editable characters', open=False, elem_classes=['advanced-character-panel']):
+                        gr.Markdown('Use the saved local LM Studio writer to extract named screenplay characters and conservative, repeatable appearance and voice direction. Existing manual cast entries are preserved. New entries are saved without images so you can review them before generating identity references.')
+                        with gr.Row():
+                            cast_ai_button = gr.Button('Extract cast from screenplay', variant='secondary', scale=2)
+                            cast_ai_status = gr.Textbox(label='AI cast pass status', value='Save a screenplay, then run the local AI cast pass.', interactive=False, scale=3)
+                        cast_ai_table = gr.Dataframe(headers=CAST_AI_HEADERS, value=[], interactive=False, type='array', label='AI cast review')
+                    with gr.Accordion('Generate a local character reference with ComfyUI', open=False, elem_classes=['advanced-character-panel']):
+                        gr.Markdown('Use SDXL for fast references, IP-Adapter or PhotoMaker after saving a primary reference, and FLUX.2 Klein for a slower quality pass. All enabled engines run locally and save their prompt, seed, model, references, and provider job into the episode board.')
+                        with gr.Row():
+                            comfy_endpoint = gr.Textbox(label='ComfyUI endpoint', value='http://127.0.0.1:8188', scale=2)
+                            comfy_checkpoint = gr.Dropdown(label='SDXL checkpoint (SDXL modes)', value='sd_xl_base_1.0.safetensors', allow_custom_value=True, scale=2)
+                            comfy_checkpoints_button = gr.Button('Discover checkpoints', scale=1)
+                            comfy_save_button = gr.Button('Save still settings', scale=1)
+                        comfy_identity_mode = gr.Dropdown(
+                            ['SDXL baseline', 'SDXL + IP-Adapter identity', 'SDXL + PhotoMaker identity', 'FLUX.2 Klein quality'],
+                            value='SDXL baseline',
+                            label='Reference method',
+                            info='IP-Adapter and PhotoMaker reuse a saved primary reference. FLUX.2 Klein uses its local Qwen encoder and VAE for a quality pass.',
+                        )
+                        comfy_prompt = gr.Textbox(label='Reference prompt', placeholder='Leave empty to build one from the character description.', lines=4)
+                        comfy_negative = gr.Textbox(label='Negative prompt', value='cartoon, illustration, distorted face, extra fingers, text, watermark', lines=2)
+                        with gr.Row():
+                            comfy_width = gr.Dropdown([512, 768, 1024], value=768, label='Width')
+                            comfy_height = gr.Dropdown([512, 768, 1024], value=768, label='Height')
+                            comfy_seed = gr.Number(value=42025, precision=0, label='Seed')
+                            comfy_primary = gr.Checkbox(value=True, label='Make primary reference')
+                        with gr.Row():
+                            comfy_generate_button = gr.Button('Generate local reference', variant='primary')
+                            comfy_status = gr.Textbox(label='Reference generation status', interactive=False, scale=3)
+                    with gr.Accordion('Voice lab · Qwen3-TTS', open=False, elem_classes=['advanced-character-panel']):
+                        gr.Markdown('Generate a reusable voice design or clone locally. Point this at an already downloaded Qwen3-TTS model directory; model downloads are disabled unless you explicitly enable them. Use only audio you have permission to clone.')
+                        with gr.Row():
+                            voice_mode = gr.Dropdown(['Voice design', 'Voice clone'], value='Voice design', label='Voice mode')
+                            voice_language = gr.Dropdown(['Auto', 'English', 'Chinese', 'Japanese', 'Korean', 'French', 'German', 'Spanish', 'Portuguese', 'Russian'], value='English', label='Language')
+                            voice_model_ref = gr.Textbox(label='Local model directory or Hugging Face id', value=_local_model_reference('voice-qwen3-tts-1.7b-voicedesign', 'Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign'), scale=2)
+                            voice_allow_download = gr.Checkbox(value=False, label='Allow model download')
+                        voice_text = gr.Textbox(label='Spoken text', placeholder='A short line for this character.', lines=3)
+                        voice_instruction = gr.Textbox(label='Voice description / acting direction', placeholder='Low, calm American voice; restrained worry, then a breath of relief.', lines=2)
+                        with gr.Row():
+                            voice_reference_audio = gr.Audio(label='Reference audio for clone mode', sources=['upload'], type='filepath', scale=2)
+                            voice_reference_text = gr.Textbox(label='Reference transcript', placeholder='Exact words spoken in the reference audio.', lines=3, scale=2)
+                            voice_x_vector = gr.Checkbox(value=False, label='X-vector only')
+                        with gr.Row():
+                            voice_generate_button = gr.Button('Generate character voice', variant='primary')
+                            voice_status = gr.Textbox(label='Voice generation status', interactive=False, scale=3)
+                        voice_preview = gr.Audio(label='Generated voice preview', type='filepath', interactive=False)
                 gr.Markdown('Select a character to load and edit their reference board, appearance, and voice direction. Renaming preserves their links to shots.')
             with gr.Tab('Export', id='export'):
                 export_delivery_card = gr.HTML(value=export_delivery_card_html(startup_value))
@@ -9376,92 +9394,97 @@ def build_ui():
                 export_tools_style = gr.HTML(value=advanced_export_tools_style(False))
                 summary = gr.Textbox(label='Episode progress', lines=7, interactive=False)
                 gr.Markdown('The shot board defines the cut order. All shots must have a completed take. Export preflight checks the included media before assembly; subtitles use measured durations when available.')
-                with gr.Row(elem_classes=['advanced-export-panel']):
-                    storyboard_button = gr.Button('Refresh storyboard', visible=False)
-                    storyboard_status = gr.Textbox(label='Storyboard status', interactive=False)
-                storyboard = gr.Image(label='Storyboard / cut review', type='filepath', interactive=False, elem_classes=['advanced-export-panel'])
-                with gr.Row(elem_classes=['advanced-export-panel']):
-                    timeline_button = gr.Button('Refresh cut timeline', visible=False)
-                    timeline_status = gr.Textbox(label='Timeline status', interactive=False)
-                timeline = gr.Image(label='Editorial cut timeline', type='filepath', interactive=False, height=300, elem_classes=['advanced-export-panel'])
-                timeline_table = gr.Dataframe(
-                    headers=CUT_TIMELINE_HEADERS,
-                    datatype=['number', 'str', 'str', 'bool', 'number', 'number', 'number', 'number', 'str', 'str', 'str', 'str', 'str'],
-                    value=cut_timeline_rows(startup_episode_key()),
-                    interactive=True,
-                    type='array',
-                    label='Editable cut timeline · order, inclusion, and duration are saved to the episode',
-                    elem_classes=['advanced-export-panel'],
-                )
-                with gr.Row(elem_classes=['advanced-export-panel']):
-                    load_timeline_table_button = gr.Button('Reload timeline rows', visible=False)
-                    save_timeline_button = gr.Button('Save editorial changes', variant='primary')
-                    timeline_table_status = gr.Textbox(label='Timeline editor', value='Change Order, Include, Duration (s), or Transition, then save.', interactive=False, scale=3)
-                with gr.Accordion('AI editorial cut plan · local writer', open=False, elem_classes=['advanced-export-panel']):
-                    gr.Markdown('Ask the local writer to compare rendered shots, saved visual reviews, dialogue, and media facts. The plan is review-only until you explicitly apply it; existing human take ratings are preserved.')
-                    with gr.Row():
-                        ai_cut_plan_button = gr.Button('Draft AI cut plan', variant='secondary')
-                        ai_cut_apply_button = gr.Button('Apply AI inclusion recommendations')
-                        ai_cut_status = gr.Textbox(label='AI cut plan status', value='Render shots, then draft a local editorial plan.', interactive=False, scale=3)
-                    ai_cut_summary = gr.Markdown()
-                    ai_cut_table = gr.Dataframe(headers=AI_CUT_HEADERS, value=[], interactive=False, type='array', label='AI editorial recommendations')
-                with gr.Row(elem_classes=['advanced-export-panel']):
-                    backup_button = gr.Button('Export project backup')
-                    backup_status = gr.Textbox(label='Backup status', interactive=False)
-                backup_file = gr.File(label='Download project backup', interactive=False, elem_classes=['advanced-export-panel'])
-                with gr.Accordion('Revision history · undo a saved episode edit', open=False, elem_classes=['advanced-export-panel']):
-                    gr.Markdown('Every meaningful episode save keeps a compact JSON revision. Restore one to recover a previous script, shot list, cast assignment, or export setting without touching the media files.')
-                    with gr.Row():
-                        revision_selector = gr.Dropdown(choices=[], label='Saved episode revision', scale=3)
-                        refresh_revisions_button = gr.Button('Refresh revisions', scale=1, visible=False)
-                        restore_revision_button = gr.Button('Restore selected revision', variant='secondary', scale=1)
-                    revision_status = gr.Textbox(label='Revision status', value='No revisions loaded.', interactive=False)
-                with gr.Accordion('Render settings', open=False, elem_classes=['advanced-export-panel']):
-                    gr.Markdown('Use 768×448 for the normal landscape preset. If the RTX 5060 runs out of memory, save 512×288 and profile 4, then generate a short test again.')
-                    with gr.Row():
-                        render_resolution = gr.Dropdown(['768x448', '512x288'], label='Resolution', value='768x448')
-                        render_profile = gr.Dropdown([4, 5], label='Memory profile', value=5)
-                        render_steps = gr.Number(label='Steps', value=8, precision=0, minimum=4, maximum=30)
-                    workflow_status = gr.Textbox(label='Render settings status', interactive=False)
-                    workflow_save = gr.Button('Save render settings')
                 with gr.Row():
                     export_profile = gr.Dropdown(list(core.EXPORT_PROFILES.keys()), value='YouTube landscape · 1080p', label='Delivery profile', info='Saved with the episode so exports are repeatable.')
                     export_subtitles = gr.Dropdown(list(core.EXPORT_SUBTITLE_MODES), value=core.EXPORT_SUBTITLE_MODES[0], label='Subtitles')
-                with gr.Accordion('Music and ambience bed', open=False, elem_classes=['advanced-export-panel']):
-                    gr.Markdown('Add a permitted local music or ambience file for the episode. The bed loops to the final cut, is mixed under dialogue and shot audio, and is saved with the export metadata. Leave it empty for shot audio only.')
-                    with gr.Row():
-                        audio_bed_upload = gr.Audio(label='Episode music / ambience', sources=['upload'], type='filepath', scale=3)
-                        audio_bed_gain = gr.Slider(-60, 6, value=-18, step=1, label='Bed gain (dB)', scale=1)
-                        audio_bed_loop = gr.Checkbox(value=True, label='Loop to cut length', scale=1)
-                    with gr.Row():
-                        save_audio_bed_button = gr.Button('Save audio bed', variant='secondary')
-                        clear_audio_bed_button = gr.Button('Clear audio bed')
-                        audio_bed_status = gr.Textbox(label='Audio bed status', value='No episode audio bed saved. Export will use shot audio only.', interactive=False, scale=3)
-                with gr.Accordion('Supervised production pipeline', open=False, elem_classes=['advanced-export-panel']):
-                    gr.Markdown('Run the episode in order: validate the queue, optionally generate storyboard stills, generate missing saved dialogue audio, render the selected shots, then assemble the delivery file. Every stage is persisted and can be recovered from the orchestration history. Pause waits between shots or stages; Stop finishes the active stage.')
-                    with gr.Row():
-                        production_scope = gr.Dropdown(list(BATCH_SCOPES), value='Included cut only', label='Pipeline shot scope', info='Included cut only is the safest delivery run.', scale=2)
-                        production_scene = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Pipeline scene', info='Render and voice only one scene when iterating on an episode.', scale=2)
-                        production_generate_dialogue = gr.Checkbox(value=True, label='Generate saved dialogue audio', info='Uses each character’s saved Qwen3-TTS voice before video rendering.', scale=1)
-                        production_generate_storyboards = gr.Checkbox(value=False, label='Generate storyboard stills', info='Run the local ComfyUI planning pass before voices and video.', scale=1)
-                        production_run_button = gr.Button('Run supervised pipeline', variant='primary', scale=1)
-                        production_pause_button = gr.Button('Pause pipeline')
-                        production_resume_button = gr.Button('Resume pipeline')
-                        production_stop_button = gr.Button('Stop after current stage', variant='stop', scale=1)
-                    production_storyboard_scope = gr.Dropdown(
-                        list(STORYBOARD_SCOPES),
-                        value=STORYBOARD_SCOPES[0],
-                        label='Storyboard scope',
-                        info='Missing stills is the safest default. The selected pipeline scene is respected.',
+                with gr.Column(visible=False) as export_advanced_column:
+                    with gr.Row(elem_classes=['advanced-export-panel']):
+                        storyboard_button = gr.Button('Refresh storyboard', visible=False)
+                        storyboard_status = gr.Textbox(label='Storyboard status', interactive=False)
+                    storyboard = gr.Image(label='Storyboard / cut review', type='filepath', interactive=False, elem_classes=['advanced-export-panel'])
+                    with gr.Row(elem_classes=['advanced-export-panel']):
+                        timeline_button = gr.Button('Refresh cut timeline', visible=False)
+                        timeline_status = gr.Textbox(label='Timeline status', interactive=False)
+                    timeline = gr.Image(label='Editorial cut timeline', type='filepath', interactive=False, height=300, elem_classes=['advanced-export-panel'])
+                    timeline_table = gr.Dataframe(
+                        headers=CUT_TIMELINE_HEADERS,
+                        datatype=['number', 'str', 'str', 'bool', 'number', 'number', 'number', 'number', 'str', 'str', 'str', 'str', 'str'],
+                        value=cut_timeline_rows(startup_episode_key()),
+                        interactive=True,
+                        type='array',
+                        label='Editable cut timeline · order, inclusion, and duration are saved to the episode',
+                        elem_classes=['advanced-export-panel'],
                     )
-                    with gr.Row():
-                        production_resume_button = gr.Button('Resume last interrupted pipeline', variant='secondary')
-                        production_resume_status = gr.Textbox(label='Recovery status', value='No interrupted production pipeline with saved settings is available.', interactive=False, scale=3)
-                    production_status = gr.Textbox(label='Production pipeline status', value='Choose a scope, then run the pipeline preflight.', interactive=False)
-                with gr.Row(elem_classes=['advanced-export-panel']):
-                    export_preflight_button = gr.Button('Preflight export')
-                    export_preflight_status = gr.Textbox(label='Export readiness', value='Run an export check before assembling the episode.', interactive=False, scale=3)
-                export_preflight_table = gr.Dataframe(headers=['Item', 'State', 'Result', 'Details'], interactive=False, type='array', label='Export gate', elem_classes=['advanced-export-panel'])
+                    with gr.Row(elem_classes=['advanced-export-panel']):
+                        load_timeline_table_button = gr.Button('Reload timeline rows', visible=False)
+                        save_timeline_button = gr.Button('Save editorial changes', variant='primary')
+                        timeline_table_status = gr.Textbox(label='Timeline editor', value='Change Order, Include, Duration (s), or Transition, then save.', interactive=False, scale=3)
+                    with gr.Accordion('AI editorial cut plan · local writer', open=False, elem_classes=['advanced-export-panel']):
+                        gr.Markdown('Ask the local writer to compare rendered shots, saved visual reviews, dialogue, and media facts. The plan is review-only until you explicitly apply it; existing human take ratings are preserved.')
+                        with gr.Row():
+                            ai_cut_plan_button = gr.Button('Draft AI cut plan', variant='secondary')
+                            ai_cut_apply_button = gr.Button('Apply AI inclusion recommendations')
+                            ai_cut_status = gr.Textbox(label='AI cut plan status', value='Render shots, then draft a local editorial plan.', interactive=False, scale=3)
+                        ai_cut_summary = gr.Markdown()
+                        ai_cut_table = gr.Dataframe(headers=AI_CUT_HEADERS, value=[], interactive=False, type='array', label='AI editorial recommendations')
+                    with gr.Row(elem_classes=['advanced-export-panel']):
+                        backup_button = gr.Button('Export project backup')
+                        backup_status = gr.Textbox(label='Backup status', interactive=False)
+                    backup_file = gr.File(label='Download project backup', interactive=False, elem_classes=['advanced-export-panel'])
+                    with gr.Accordion('Revision history · undo a saved episode edit', open=False, elem_classes=['advanced-export-panel']):
+                        gr.Markdown('Every meaningful episode save keeps a compact JSON revision. Restore one to recover a previous script, shot list, cast assignment, or export setting without touching the media files.')
+                        with gr.Row():
+                            revision_selector = gr.Dropdown(choices=[], label='Saved episode revision', scale=3)
+                            refresh_revisions_button = gr.Button('Refresh revisions', scale=1, visible=False)
+                            restore_revision_button = gr.Button('Restore selected revision', variant='secondary', scale=1)
+                        revision_status = gr.Textbox(label='Revision status', value='No revisions loaded.', interactive=False)
+                    with gr.Accordion('Render settings', open=False, elem_classes=['advanced-export-panel']):
+                        gr.Markdown('Use 768×448 for the normal landscape preset. If the RTX 5060 runs out of memory, save 512×288 and profile 4, then generate a short test again.')
+                        with gr.Row():
+                            render_resolution = gr.Dropdown(['768x448', '512x288'], label='Resolution', value='768x448')
+                            render_profile = gr.Dropdown([4, 5], label='Memory profile', value=5)
+                            render_steps = gr.Number(label='Steps', value=8, precision=0, minimum=4, maximum=30)
+                        workflow_status = gr.Textbox(label='Render settings status', interactive=False)
+                        workflow_save = gr.Button('Save render settings')
+                    with gr.Accordion('Music and ambience bed', open=False, elem_classes=['advanced-export-panel']):
+                        gr.Markdown('Add a permitted local music or ambience file for the episode. The bed loops to the final cut, is mixed under dialogue and shot audio, and is saved with the export metadata. Leave it empty for shot audio only.')
+                        with gr.Row():
+                            audio_bed_upload = gr.Audio(label='Episode music / ambience', sources=['upload'], type='filepath', scale=3)
+                            audio_bed_gain = gr.Slider(-60, 6, value=-18, step=1, label='Bed gain (dB)', scale=1)
+                            audio_bed_loop = gr.Checkbox(value=True, label='Loop to cut length', scale=1)
+                        with gr.Row():
+                            save_audio_bed_button = gr.Button('Save audio bed', variant='secondary')
+                            clear_audio_bed_button = gr.Button('Clear audio bed')
+                            audio_bed_status = gr.Textbox(label='Audio bed status', value='No episode audio bed saved. Export will use shot audio only.', interactive=False, scale=3)
+                    with gr.Accordion('Supervised production pipeline', open=False, elem_classes=['advanced-export-panel']):
+                        gr.Markdown('Run the episode in order: validate the queue, optionally generate storyboard stills, generate missing saved dialogue audio, render the selected shots, then assemble the delivery file. Every stage is persisted and can be recovered from the orchestration history. Pause waits between shots or stages; Stop finishes the active stage.')
+                        with gr.Row():
+                            production_scope = gr.Dropdown(list(BATCH_SCOPES), value='Included cut only', label='Pipeline shot scope', info='Included cut only is the safest delivery run.', scale=2)
+                            production_scene = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Pipeline scene', info='Render and voice only one scene when iterating on an episode.', scale=2)
+                            production_generate_dialogue = gr.Checkbox(value=True, label='Generate saved dialogue audio', info='Uses each character’s saved Qwen3-TTS voice before video rendering.', scale=1)
+                            production_generate_storyboards = gr.Checkbox(value=False, label='Generate storyboard stills', info='Run the local ComfyUI planning pass before voices and video.', scale=1)
+                            production_run_button = gr.Button('Run supervised pipeline', variant='primary', scale=1)
+                            production_pause_button = gr.Button('Pause pipeline')
+                            production_resume_button = gr.Button('Resume pipeline')
+                            production_stop_button = gr.Button('Stop after current stage', variant='stop', scale=1)
+                        production_storyboard_scope = gr.Dropdown(
+                            list(STORYBOARD_SCOPES),
+                            value=STORYBOARD_SCOPES[0],
+                            label='Storyboard scope',
+                            info='Missing stills is the safest default. The selected pipeline scene is respected.',
+                        )
+                        with gr.Row():
+                            production_resume_button = gr.Button('Resume last interrupted pipeline', variant='secondary')
+                            production_resume_status = gr.Textbox(label='Recovery status', value='No interrupted production pipeline with saved settings is available.', interactive=False, scale=3)
+                        production_status = gr.Textbox(label='Production pipeline status', value='Choose a scope, then run the pipeline preflight.', interactive=False)
+                    with gr.Row(elem_classes=['advanced-export-panel']):
+                        export_preflight_button = gr.Button('Preflight export')
+                        export_preflight_status = gr.Textbox(label='Export readiness', value='Run an export check before assembling the episode.', interactive=False, scale=3)
+                    export_preflight_table = gr.Dataframe(headers=['Item', 'State', 'Result', 'Details'], interactive=False, type='array', label='Export gate', elem_classes=['advanced-export-panel'])
+                    with gr.Row(elem_classes=['advanced-export-panel']):
+                        delivery_package_button = gr.Button('Create delivery package')
+                        delivery_package_file = gr.File(label='Download delivery package', interactive=False, scale=2)
+                        delivery_package_status = gr.Textbox(label='Delivery package', value='Export an episode, then create a compact handoff ZIP.', interactive=False, scale=2)
                 assemble = gr.Button('Export episode', variant='primary')
                 final = gr.Video(label='Episode screening', interactive=False)
                 download = gr.File(label='Download episode')
@@ -9469,10 +9492,6 @@ def build_ui():
                 manifest_status = gr.Textbox(label='Handoff manifest', value='No delivery manifest yet. Export an episode to create one.', interactive=False)
                 edit_list_file = gr.File(label='Edit decision list (CSV)', interactive=False)
                 edit_list_status = gr.Textbox(label='Edit list', value='Export an episode to create a portable shot-timing CSV.', interactive=False)
-                with gr.Row(elem_classes=['advanced-export-panel']):
-                    delivery_package_button = gr.Button('Create delivery package')
-                    delivery_package_file = gr.File(label='Download delivery package', interactive=False, scale=2)
-                    delivery_package_status = gr.Textbox(label='Delivery package', value='Export an episode, then create a compact handoff ZIP.', interactive=False, scale=2)
             with gr.Tab('Settings & diagnostics', id='settings'):
                 gr.Markdown('## Settings & diagnostics\nModel details, performance checks, and recovery tools live here so the creative workflow can stay focused.')
                 with gr.Row():
@@ -9674,12 +9693,12 @@ def build_ui():
         project.change(export_delivery_card_html, project, export_delivery_card, queue=False, show_progress='hidden')
         advanced_tools_toggle.change(advanced_create_tools_visibility, [advanced_tools_toggle, advanced_create_focus], [advanced_tools_style, create_advanced_column], queue=False, show_progress='hidden')
         advanced_create_focus.change(advanced_create_tools_visibility, [advanced_tools_toggle, advanced_create_focus], [advanced_tools_style, create_advanced_column], queue=False, show_progress='hidden')
-        character_tools_toggle.change(advanced_character_tools_style, character_tools_toggle, character_tools_style, queue=False, show_progress='hidden')
-        export_tools_toggle.change(advanced_export_tools_style, export_tools_toggle, export_tools_style, queue=False, show_progress='hidden')
+        character_tools_toggle.change(advanced_character_tools_visibility, character_tools_toggle, [character_tools_style, character_advanced_column], queue=False, show_progress='hidden')
+        export_tools_toggle.change(advanced_export_tools_visibility, export_tools_toggle, [export_tools_style, export_advanced_column], queue=False, show_progress='hidden')
         review_tools_toggle.change(
-            advanced_review_tools_visibility,
+            advanced_review_tools_visibility_all,
             review_tools_toggle,
-            [review_tools_style, review_tools_column],
+            [review_tools_style, review_tools_column, review_labs_column],
             queue=False,
             show_progress='hidden',
         )

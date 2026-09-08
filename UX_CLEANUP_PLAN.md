@@ -391,10 +391,13 @@ The Create information-architecture slice is also implemented:
   existing callbacks when opened.
 - Characters keeps the approval card and core identity editor visible while
   hiding cast extraction, ComfyUI reference generation, and the Qwen3-TTS lab
-  behind **Show advanced character tools**.
+  behind **Show advanced character tools**. The optional labs now share a real
+  hidden container, so their child controls do not add default page height.
 - Review keeps the screening room, take decision, shot board, and visual shot
   strip visible while hiding the detailed shot inspector, continuity controls,
   camera recipe, and render actions behind **Show advanced shot tools**.
+- Review's visual-review, storyboard, take-comparison, and frame-capture labs
+  now share that same hidden container and open with the advanced shot tools.
 - After story and cast/style approval, Create exposes one **Generate episode**
   action. It reuses the saved delivery and local-provider settings, runs the
   supervised dialogue/video/export pipeline for the included cut, and leaves
@@ -438,6 +441,9 @@ The Review and Export simplification slice is now implemented:
   Timeline editing, render settings, audio bed, supervised pipeline, backup,
   and detailed preflight controls remain available behind **Show advanced
   export tools**.
+- Export's timeline, backup, editorial, render, audio-bed, production, and
+  handoff controls now share a real hidden container; the delivery preset and
+  final export outputs remain visible in the normal path.
 - Regression coverage now protects the cut issue queue, cut approval
   invalidation, and advanced export visibility.
 
