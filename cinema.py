@@ -61,6 +61,7 @@ from ui.visibility import (
     advanced_review_tools_visibility,
     advanced_review_tools_visibility_all,
 )
+from ui.job_controls import job_controls_decision
 from workflows.episode_pipeline import (
     completed_production_stage_count,
     empty_episode_stage_snapshot,
@@ -1637,51 +1638,32 @@ def shared_job_controls_state(value):
         return hidden
 
     runs = [item for item in (episode.get('batch_runs', []) or []) if isinstance(item, dict)]
-    active_states = {'running', 'pausing', 'paused', 'stopping'}
     active_run = next(
-        (item for item in reversed(runs) if str(item.get('status', '') or '').casefold() in active_states),
+        (item for item in reversed(runs) if str(item.get('status', '') or '').casefold() in {'running', 'pausing', 'paused', 'stopping'}),
         None,
     )
+    parent_live = True
     if active_run:
         kind = str(active_run.get('kind', '') or '').casefold()
-        if (
-            kind in {'production_pipeline', 'story_package'}
-            and str(active_run.get('started_at', '') or '').strip()
-            and not _parent_run_is_live(project, active_run.get('id', ''))
-        ):
-            active_run = None
-    if active_run:
-        status = str(active_run.get('status', '') or '').casefold()
-        return (
-            gr.Row(visible=True),
-            gr.Button(value='Pause', visible=status in {'running', 'pausing'}),
-            gr.Button(value='Resume', visible=status in {'paused', 'pausing', 'stopping'}),
-            gr.Button(value='Stop after current item', visible=status in active_states, variant='stop'),
-            gr.Button(value='Fix automatically', visible=False),
-        )
-
-    # A stale or failed production parent has saved settings that can be
-    # resumed safely. Other failed/interrupted work still benefits from the
-    # generic recovery pass, which repairs orphaned shots and provider jobs.
-    resumable = _latest_resumable_production_run(value)
-    latest_run = runs[-1] if runs else None
-    needs_recovery = bool(
-        resumable
-        or (
-            latest_run
-            and str(latest_run.get('status', '') or '').casefold() in {'failed', 'interrupted', 'stopped'}
-        )
+        if kind in {'production_pipeline', 'story_package'} and str(active_run.get('started_at', '') or '').strip():
+            parent_live = _parent_run_is_live(project, active_run.get('id', ''))
+    active_provider_job = any(
+        str(item.get('status', '') or '').casefold() in {'queued', 'running', 'retrying'}
+        for item in ORCHESTRATOR.list_jobs(project)[:25]
     )
-    if needs_recovery:
-        label = 'Resume production' if resumable else 'Fix automatically'
-        return (
-            gr.Row(visible=True),
-            gr.Button(visible=False),
-            gr.Button(visible=False),
-            gr.Button(visible=False),
-            gr.Button(value=label, visible=True, variant='primary'),
-        )
-    return hidden
+    decision = job_controls_decision(
+        runs,
+        active_provider_job=active_provider_job,
+        parent_run_live=parent_live,
+        resumable_production=bool(_latest_resumable_production_run(value)),
+    )
+    return (
+        gr.Row(visible=bool(decision['visible'])),
+        gr.Button(value='Pause', visible=bool(decision['pause'])),
+        gr.Button(value='Resume', visible=bool(decision['resume'])),
+        gr.Button(value='Stop after current item', visible=bool(decision['stop']), variant='stop'),
+        gr.Button(value=str(decision['fix_label']), visible=bool(decision['fix']), variant='primary'),
+    )
 
 
 def fix_current_run(value):
