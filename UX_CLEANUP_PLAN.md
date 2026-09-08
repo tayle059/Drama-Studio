@@ -64,6 +64,12 @@ Those legacy controls remain available, but they do not compete with the
 guided path before the user chooses Advanced tools or reaches the relevant
 checkpoint.
 
+The first implementation of this change is now in the working tree: Create
+shows a compact story-package preview, and the screenplay editor, data tables,
+queue controls, and individual passes are hidden until **Show advanced tools**
+is selected. This keeps the old production surface available while making the
+first screen readable.
+
 Thirty seconds before opening Drama Studio, the intended user has an episode
 idea, a rough script, or an existing series they want to continue. In their own
 words, the job is: **“Help me turn this story into an episode, show me the few
@@ -371,6 +377,14 @@ The second approval slice is now in the working tree:
 - Story fingerprints now cover narrative material and shot planning only;
   identity and look edits belong to the cast/style gate.
 
+The Create information-architecture slice is also implemented:
+
+- A read-only story-package preview shows screenplay scenes, cast suggestions,
+  visual direction, and the shot plan before approval.
+- Legacy screenplay editing, tables, queue controls, and individual AI passes
+  are hidden by default behind **Show advanced tools** and remain wired to the
+  existing callbacks when opened.
+
 The next implementation order is:
 
 1. finish scene coverage and shot direction inside **Build episode plan**;
@@ -379,8 +393,8 @@ The next implementation order is:
    continuity edits are grouped by character or location;
 4. add one **Generate episode** action that supervises storyboard, dialogue,
    video, review, and assembly;
-5. move individual writing, queue, and render controls into an explicit
-   Advanced inspector;
+5. reduce the remaining Advanced surface into stage-specific inspectors with
+   the same shared progress and recovery feedback;
 6. simplify Review to an issue queue and Export to one delivery action.
 
 Each step must preserve existing episode JSON/media, keep the orchestrator as

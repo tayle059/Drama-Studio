@@ -22,6 +22,11 @@ approval gate. Individual writing and queue operations are removed from the
 default path while their existing implementations remain available for the
 advanced workflow migration.
 
+Create also includes a compact story-package preview. The manual screenplay
+editor, data tables, queue controls, and individual passes stay hidden until
+you select **Show advanced tools**, so the guided path remains readable without
+removing the existing production controls.
+
 The guided path also has a separate **Cast & style** checkpoint in
 **Characters**. Review the generated identity cards, references, voice
 direction, and visual bible there, then choose **Approve cast & style** before
