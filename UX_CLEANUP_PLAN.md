@@ -437,6 +437,17 @@ The Review and Export simplification slice is now implemented:
 - Regression coverage now protects the cut issue queue, cut approval
   invalidation, and advanced export visibility.
 
+The first code-separation slice is now implemented:
+
+- `workflows/episode_pipeline.py` owns the pure creative-stage state model and
+  next-action decision used by Home, leaving persistence and provider calls in
+  the existing adapter while the migration proceeds.
+- `presenters/home.py` owns the Home hero and stage-rail markup without a
+  Gradio or filesystem dependency, so the same view model can be reused by a
+  future desktop shell or CLI.
+- The Windows packaging script copies both packages explicitly and the Home
+  regression suite continues to exercise the adapter contract.
+
 The next implementation order is:
 
 1. split the monolithic UI module into the planned `ui/`, `workflows/`,

@@ -37,6 +37,8 @@ from tts_runtime import QwenTTSRuntime
 from whisper_runtime import WhisperRuntime
 from model_setup import inspect_paths, model_reference
 from PIL import Image, ImageDraw, ImageOps
+from presenters.home import render_home
+from workflows.episode_pipeline import empty_episode_stage_snapshot, episode_stage_snapshot
 
 LOCK = threading.Lock()
 BATCH_CANCEL = threading.Event()
@@ -1666,20 +1668,7 @@ def _episode_stage_snapshot(value):
     """
     value = value or startup_episode_key()
     if not value:
-        return {
-            'title': 'Start your first episode',
-            'subtitle': 'Describe the story you want to make. Drama Studio will build the production plan.',
-            'action': 'Start a new episode',
-            'workspace': 'home',
-            'progress': 0,
-            'stages': [
-                ('Story', False, 'Waiting'),
-                ('Cast & style', False, 'Waiting'),
-                ('Production', False, 'Waiting'),
-                ('Review', False, 'Waiting'),
-                ('Export', False, 'Waiting'),
-            ],
-        }
+        return empty_episode_stage_snapshot()
 
     project, episode = load(value)
     metadata = episode.get('metadata', {}) if isinstance(episode.get('metadata', {}), dict) else {}
@@ -1698,97 +1687,37 @@ def _episode_stage_snapshot(value):
         len(item.get('reference_images', []) or []) or (1 if item.get('reference_image') else 0)
         for item in characters.values() if isinstance(item, dict)
     )
-    unrated = sum(str(item.get('review_rating', 'Unrated') or 'Unrated') == 'Unrated' for item in shots)
     exports = episode.get('exports', {}) if isinstance(episode.get('exports', {}), dict) else {}
     final_video = str(exports.get('final_video', '') or '').strip()
     exported = bool(final_video and (project / final_video).is_file())
 
-    story_built = bool(scene_count and shots)
     _, story_ready = _story_approval(episode)
     cast_style_state = _cast_style_state(episode)
     _, cast_style_approved = _cast_style_approval(episode)
     cast_material_ready = cast_style_state['ready']
-    cast_ready = bool(cast_material_ready and cast_style_approved)
-    production_ready = bool(included and len(rendered) == len(included))
-    cut_approval, cut_approved = _cut_approval(episode)
+    _, cut_approved = _cut_approval(episode)
     cut_issues = _cut_issue_records_for_episode(project, episode)
-    review_ready = bool(shots and not cut_issues and cut_approved)
-    stages = [
-        ('Story', story_ready, ('Approved' if story_ready else f'{scene_count} scene(s) · {len(shots)} shot(s)')),
-        ('Cast & style', cast_ready, ('Approved' if cast_ready else f'{len(characters)} character(s) · {reference_count} reference(s)')),
-        ('Production', production_ready, f'{len(rendered)}/{len(included)} shots ready'),
-        ('Review', review_ready, 'Cut approved' if review_ready else f'{len(cut_issues)} issue(s) to resolve'),
-        ('Export', exported, 'Delivery ready' if exported else 'Waiting for approved cut'),
-    ]
-
-    if not story_built:
-        action, workspace = 'Build episode plan', 'create'
-        subtitle = 'Turn the premise into a screenplay, cast list, and shot plan.'
-    elif not story_ready:
-        action, workspace = 'Review story package', 'create'
-        subtitle = 'Review the screenplay, cast suggestions, look, and shot plan before approving them.'
-    elif not cast_material_ready:
-        action, workspace = 'Finish cast and style', 'characters'
-        subtitle = 'Approve character references and the visual identity before rendering.'
-    elif not cast_style_approved:
-        action, workspace = 'Approve cast and style', 'characters'
-        subtitle = 'The cast and visual direction are ready for your second approval checkpoint.'
-    elif not production_ready:
-        remaining = max(0, len(included) - len(rendered))
-        action, workspace = 'Generate episode', 'create'
-        subtitle = f'{remaining} included shot(s) still need a finished take. Drama Studio will render and assemble them for you.'
-    elif cut_issues:
-        action, workspace = 'Review the episode', 'review'
-        subtitle = f'Resolve {len(cut_issues)} review issue(s), then approve the cut.'
-    elif not cut_approved:
-        action, workspace = 'Approve cut', 'review'
-        subtitle = 'All included shots are ready. Review the screening room, then approve the cut.'
-    elif not exported:
-        action, workspace = 'Export episode', 'export'
-        subtitle = 'The cut is ready for the YouTube delivery package.'
-    else:
-        action, workspace = 'Open finished episode', 'export'
-        subtitle = 'The latest delivery is ready. You can review it or create the next episode.'
-
-    ready_count = sum(1 for _, ready, _ in stages if ready)
-    return {
-        'title': title,
-        'subtitle': subtitle,
-        'action': action,
-        'workspace': workspace,
-        'progress': int(round(ready_count / len(stages) * 100)),
-        'stages': stages,
-    }
+    return episode_stage_snapshot(
+        title=title,
+        scene_count=scene_count,
+        shot_count=len(shots),
+        character_count=len(characters),
+        reference_count=reference_count,
+        included_count=len(included),
+        rendered_count=len(rendered),
+        cut_issue_count=len(cut_issues),
+        story_approved=story_ready,
+        cast_style_material_ready=cast_material_ready,
+        cast_style_approved=cast_style_approved,
+        cut_approved=cut_approved,
+        exported=exported,
+    )
 
 
 def home_view(value):
     """Render the simplified Home summary, action label, and stage rail."""
     state = _episode_stage_snapshot(value)
-    title = html.escape(str(state['title']))
-    subtitle = html.escape(str(state['subtitle']))
-    action = html.escape(str(state['action']))
-    progress = int(state['progress'])
-    summary = (
-        '<section class="home-hero">'
-        '<div class="home-kicker">YOUR CURRENT EPISODE</div>'
-        f'<h2>{title}</h2>'
-        f'<div class="home-next">Next: {action}</div>'
-        f'<p>{subtitle}</p>'
-        f'<div class="home-meter" aria-label="Episode progress {progress} percent">'
-        f'<span style="width:{progress}%"></span></div>'
-        f'<div class="home-percent">{progress}% through the creative workflow</div>'
-        '</section>'
-    )
-    stage_cards = []
-    for name, ready, detail in state['stages']:
-        stage_cards.append(
-            f'<div class="home-stage {"is-ready" if ready else "is-waiting"}">'
-            f'<span class="home-stage-mark">{"✓" if ready else "·"}</span>'
-            f'<div><strong>{html.escape(str(name))}</strong>'
-            f'<small>{html.escape(str(detail))}</small></div></div>'
-        )
-    stage_rail = '<div class="home-stage-rail">' + ''.join(stage_cards) + '</div>'
-    return summary, str(state['action']), stage_rail
+    return render_home(state)
 
 
 def next_home_workspace(value):

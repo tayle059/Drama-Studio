@@ -24,6 +24,14 @@ Copy-Item -LiteralPath (Join-Path $source 'model_setup.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'model_setup_report.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'model_registry.json') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'requirements.txt') -Destination $stage
+foreach ($package in @('presenters', 'workflows')) {
+    $packageSource = Join-Path $source $package
+    if (Test-Path $packageSource) {
+        $packageStage = Join-Path $stage $package
+        New-Item -ItemType Directory -Path $packageStage -Force | Out-Null
+        Get-ChildItem -LiteralPath $packageSource -Filter '*.py' -File | Copy-Item -Destination $packageStage
+    }
+}
 if (Test-Path (Join-Path $source 'setup_comfyui.ps1')) { Copy-Item -LiteralPath (Join-Path $source 'setup_comfyui.ps1') -Destination $stage }
 if (Test-Path (Join-Path $source 'model_paths.json')) { Copy-Item -LiteralPath (Join-Path $source 'model_paths.json') -Destination $stage }
 Copy-Item -LiteralPath (Join-Path $source 'PROJECT_GOAL.md') -Destination $stage
