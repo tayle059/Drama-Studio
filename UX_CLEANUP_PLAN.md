@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.45 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.47 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -376,6 +376,10 @@ The first Phase 2 slice is implemented:
   default story path.
 - Story and cast/style approval buttons appear only after their readiness checks
   pass, then hide again after approval until an edit reopens the gate.
+- Review's **Approve cut** action appears only after the exception queue is
+  clear, then reappears when a later edit invalidates cut approval.
+- Export's primary action appears only after cut approval and a passing export
+  preflight; direct adapter calls enforce the same gate.
 
 The second approval slice is now in the working tree:
 

@@ -1406,6 +1406,26 @@ def review_issue_queue_html(value):
     return render_review_issue_queue(issues, approval=approval, approved=approved)
 
 
+def cut_approval_state(value):
+    """Reveal cut approval only when the exception queue is clear."""
+    value = value or startup_episode_key()
+    if not value:
+        return gr.Button(value='Approve cut', variant='primary', visible=False, interactive=False)
+    try:
+        project, episode = load(value)
+    except (OSError, ValueError, KeyError, TypeError):
+        return gr.Button(value='Approve cut', variant='primary', visible=False, interactive=False)
+    issues = _cut_issue_records_for_episode(project, episode)
+    _, approved = _cut_approval(episode)
+    actionable = bool(not issues and not approved)
+    return gr.Button(
+        value='Approve cut',
+        variant='primary',
+        visible=actionable,
+        interactive=actionable,
+    )
+
+
 def cut_approval_status_text(value):
     """Return the one plain-language action beside the Review gate."""
     value = value or startup_episode_key()
@@ -8326,6 +8346,9 @@ def export(value, export_profile='YouTube landscape · 1080p', subtitle_mode=cor
     included = [shot for shot in ep.get('shots', []) if shot.get('include_in_cut', True)]
     if not included or any(s['status'] != 'rendered' for s in included):
         raise ValueError('Render every shot included in the episode cut before assembling this episode.')
+    _, cut_approved = _cut_approval(ep)
+    if not cut_approved:
+        raise ValueError('Approve the cut in Review before exporting this episode.')
     if subtitle_mode in (core.EXPORT_SUBTITLE_MODES[0], 'Burn in subtitles'):
         core.write_srt(path)
     video, exports = core.assemble_episode(path, export_profile, subtitle_mode)
@@ -8337,6 +8360,26 @@ def export(value, export_profile='YouTube landscape · 1080p', subtitle_mode=cor
     export_delivery_package(value)
     size = exports.get('output_size', 'source')
     return str(video), str(video), f'Episode exported as {export_profile} ({size}) with {subtitle_mode.lower()}. Backup and delivery package are ready.'
+
+
+def export_action_state(value):
+    """Reveal delivery export only after cut approval and preflight pass."""
+    value = value or startup_episode_key()
+    if not value:
+        return gr.Button(value='Export episode', variant='primary', visible=False, interactive=False)
+    try:
+        path, episode = load(value)
+        _, cut_approved = _cut_approval(episode)
+        _, preflight_status = export_preflight(value)
+    except (OSError, ValueError, KeyError, TypeError):
+        return gr.Button(value='Export episode', variant='primary', visible=False, interactive=False)
+    actionable = bool(cut_approved and not preflight_status.startswith('Export preflight blocked'))
+    return gr.Button(
+        value='Export episode',
+        variant='primary',
+        visible=actionable,
+        interactive=actionable,
+    )
 
 
 def export_delivery_card_html(value):
@@ -8940,7 +8983,7 @@ def build_ui():
             with gr.Tab('Review', id='review'):
                 review_issue_queue = gr.HTML(value=review_issue_queue_html(startup_value))
                 with gr.Row():
-                    approve_cut_button = gr.Button('Approve cut', variant='primary', scale=1)
+                    approve_cut_button = gr.Button('Approve cut', variant='primary', scale=1, visible=False, interactive=False)
                     cut_approval_status = gr.Textbox(label='Next step', value='Resolve the review queue, then approve the cut.', interactive=False, scale=3)
                 with gr.Row():
                     review_issue_selector = gr.Dropdown(choices=[], label='Open issue', info='Choose one exception, then accept it or prepare the shot for a new take.', scale=3)
@@ -9257,7 +9300,7 @@ def build_ui():
                         delivery_package_button = gr.Button('Create delivery package')
                         delivery_package_file = gr.File(label='Download delivery package', interactive=False, scale=2)
                         delivery_package_status = gr.Textbox(label='Delivery package', value='Export an episode, then create a compact handoff ZIP.', interactive=False, scale=2)
-                assemble = gr.Button('Export episode', variant='primary')
+                assemble = gr.Button('Export episode', variant='primary', visible=False, interactive=False)
                 final = gr.Video(label='Episode screening', interactive=False)
                 download = gr.File(label='Download episode')
                 manifest_file = gr.File(label='Delivery manifest', interactive=False)
@@ -9387,9 +9430,11 @@ def build_ui():
         ui_refresh_timer.tick(cast_style_approval_state, project, approve_cast_style_button, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(cast_style_workspace_html, project, cast_style_workspace, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(review_issue_queue_html, project, review_issue_queue, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(cut_approval_state, project, approve_cut_button, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(review_issue_choices, project, review_issue_selector, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(cut_approval_status_text, project, cut_approval_status, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(export_delivery_card_html, project, export_delivery_card, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(export_action_state, project, assemble, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         system_check_button.click(runtime_diagnostics, outputs=runtime_outputs).then(
             run_provider_benchmark,
@@ -9427,9 +9472,11 @@ def build_ui():
         # saved episode directly keeps the whole studio hydrated on first paint.
         app.load(lambda: visual_review_preflight(startup_episode_key(), VISUAL_REVIEW_SCOPES[0], 'http://127.0.0.1:1234', ''), outputs=[visual_review_batch_table, visual_review_batch_status])
         app.load(lambda: review_issue_queue_html(startup_episode_key()), outputs=review_issue_queue)
+        app.load(lambda: cut_approval_state(startup_episode_key()), outputs=approve_cut_button)
         app.load(lambda: review_issue_choices(startup_episode_key()), outputs=review_issue_selector)
         app.load(lambda: cut_approval_status_text(startup_episode_key()), outputs=cut_approval_status)
         app.load(lambda: export_delivery_card_html(startup_episode_key()), outputs=export_delivery_card)
+        app.load(lambda: export_action_state(startup_episode_key()), outputs=assemble)
         app.load(lambda: ai_cut_plan_state(startup_episode_key()), outputs=[ai_cut_table, ai_cut_status, ai_cut_summary])
         app.load(lambda: scene_filter_options(startup_episode_key(), ALL_SCENES), outputs=batch_scene)
         app.load(lambda: scene_filter_options(startup_episode_key(), ALL_SCENES), outputs=production_scene)
@@ -9478,9 +9525,11 @@ def build_ui():
         project.change(guided_generation_state, project, guided_generation_outputs, queue=False, show_progress='hidden')
         project.change(guided_generation_options_state, project, guided_generation_options_outputs, queue=False, show_progress='hidden')
         project.change(review_issue_queue_html, project, review_issue_queue, queue=False, show_progress='hidden')
+        project.change(cut_approval_state, project, approve_cut_button, queue=False, show_progress='hidden')
         project.change(review_issue_choices, project, review_issue_selector, queue=False, show_progress='hidden')
         project.change(cut_approval_status_text, project, cut_approval_status, queue=False, show_progress='hidden')
         project.change(export_delivery_card_html, project, export_delivery_card, queue=False, show_progress='hidden')
+        project.change(export_action_state, project, assemble, queue=False, show_progress='hidden')
         advanced_tools_toggle.change(advanced_create_tools_visibility, [advanced_tools_toggle, advanced_create_focus], [advanced_tools_style, create_advanced_column], queue=False, show_progress='hidden')
         advanced_create_focus.change(advanced_create_tools_visibility, [advanced_tools_toggle, advanced_create_focus], [advanced_tools_style, create_advanced_column], queue=False, show_progress='hidden')
         character_tools_toggle.change(advanced_character_tools_visibility, character_tools_toggle, [character_tools_style, character_advanced_column], queue=False, show_progress='hidden')
@@ -9647,14 +9696,14 @@ def build_ui():
             guard(approve_cut),
             project,
             [review_issue_queue, cut_approval_status],
-        ).then(review_issue_choices, project, review_issue_selector).then(home_view, project, home_outputs).then(workflow_map, project, workflow_outputs).then(
+        ).then(cut_approval_state, project, approve_cut_button).then(export_action_state, project, assemble).then(review_issue_choices, project, review_issue_selector).then(home_view, project, home_outputs).then(workflow_map, project, workflow_outputs).then(
             workflow_canvas_html, project, workflow_canvas
         )
         resolve_review_issue_button.click(
             guard(resolve_review_issue),
             [project, review_issue_selector, review_issue_action],
             [review_issue_action_status, selected, review_tools_style, review_tools_column],
-        ).then(review_issue_queue_html, project, review_issue_queue).then(
+        ).then(review_issue_queue_html, project, review_issue_queue).then(cut_approval_state, project, approve_cut_button).then(
             review_issue_choices, project, review_issue_selector
         ).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
         ai_queue_button.click(guard(draft_queue_with_ai), [project, lmstudio_endpoint, lmstudio_model], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
@@ -9822,7 +9871,7 @@ def build_ui():
             queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]
         ).then(export_preflight, project, [export_preflight_table, export_preflight_status]
         ).then(dashboard, project, dashboard_outputs)
-        assemble.click(guard(export), [project, export_profile, export_subtitles], [final, download, status]).then(delivery_manifest_state, project, [manifest_file, manifest_status]).then(edit_list_state, project, [edit_list_file, edit_list_status]).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]).then(latest_backup_state, project, [backup_file, backup_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(export_delivery_card_html, project, export_delivery_card).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
+        assemble.click(guard(export), [project, export_profile, export_subtitles], [final, download, status]).then(delivery_manifest_state, project, [manifest_file, manifest_status]).then(edit_list_state, project, [edit_list_file, edit_list_status]).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]).then(latest_backup_state, project, [backup_file, backup_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(export_delivery_card_html, project, export_delivery_card).then(export_action_state, project, assemble).then(review_issue_queue_html, project, review_issue_queue).then(review_issue_choices, project, review_issue_selector).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
         delivery_package_button.click(guard(export_delivery_package), project, [delivery_package_file, delivery_package_status])
         production_stop_button.click(request_batch_cancel, outputs=production_status)
         production_pause_button.click(request_batch_pause, outputs=production_status)

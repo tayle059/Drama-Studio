@@ -1024,14 +1024,34 @@ class CinemaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Render every shot'):
             app.export('test')
 
+    def test_export_requires_cut_approval_before_assembly(self):
+        app.core.add_shot(self.project, 'first', 'Kitchen', 'reaction', 'Wait.')
+        path, episode = app.load('test')
+        source = path / 'rendered' / 'first.mp4'
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(b'video')
+        episode['shots'][0].update(status='rendered', output_path='rendered/first.mp4', review_rating='Keep')
+        app.core.save_episode(path, episode)
+
+        button = app.export_action_state('test')
+        self.assertFalse(button.visible)
+        with self.assertRaisesRegex(ValueError, 'Approve the cut'):
+            app.export('test')
+
+        app.approve_cut('test')
+        button = app.export_action_state('test')
+        self.assertTrue(button.visible)
+        self.assertTrue(button.interactive)
+
     def test_export_action_creates_backup_and_delivery_package(self):
         app.core.add_shot(self.project, 'first', 'Kitchen', 'reaction', 'Wait.')
         path, episode = app.load('test')
         source = path / 'rendered' / 'first.mp4'
         source.parent.mkdir(parents=True, exist_ok=True)
         source.write_bytes(b'video')
-        episode['shots'][0].update(status='rendered', output_path='rendered/first.mp4')
+        episode['shots'][0].update(status='rendered', output_path='rendered/first.mp4', review_rating='Keep')
         app.core.save_episode(path, episode)
+        app.approve_cut('test')
         final = path / 'exports' / 'first-final.mp4'
         with patch.object(app.core, 'assemble_episode', return_value=(final, {'output_size': 'source'})), \
              patch.object(app, 'export_project_bundle', return_value=('backup.zip', 'backup ready')) as backup, \
@@ -2955,6 +2975,10 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertEqual(shot['output_path'], 'rendered/flagged.mp4')
 
     def test_cut_approval_persists_and_reopens_when_cut_changes(self):
+        button = app.cut_approval_state('test')
+        self.assertFalse(button.visible)
+        self.assertFalse(button.interactive)
+
         app.core.add_shot(self.project, 'keep', 'Kitchen', 'reaction', 'She waits.')
         path, episode = app.load('test')
         output = path / 'rendered' / 'keep.mp4'
@@ -2962,12 +2986,21 @@ MARA follows him outside, holding the unopened envelope.'''
         output.write_bytes(b'video')
         episode['shots'][0].update(status='rendered', output_path='rendered/keep.mp4', review_rating='Keep')
         app.core.save_episode(path, episode)
+        button = app.cut_approval_state('test')
+        self.assertTrue(button.visible)
+        self.assertTrue(button.interactive)
         queue, status = app.approve_cut('test')
         self.assertIn('CUT APPROVED', queue)
         self.assertIn('open Export', status)
         self.assertTrue(app._cut_approval(app.load('test')[1])[1])
+        button = app.cut_approval_state('test')
+        self.assertFalse(button.visible)
+        self.assertFalse(button.interactive)
         app.save_take_review('test', 'keep', 'current', 'Keep', 'Stable take.')
         self.assertFalse(app._cut_approval(app.load('test')[1])[1])
+        button = app.cut_approval_state('test')
+        self.assertTrue(button.visible)
+        self.assertTrue(button.interactive)
         self.assertIn('approve the cut again', app.review_issue_queue_html('test').lower())
 
     def test_advanced_export_tools_are_hidden_until_explicitly_opened(self):
