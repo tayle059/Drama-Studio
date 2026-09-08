@@ -387,6 +387,9 @@ The Create information-architecture slice is also implemented:
 - Characters keeps the approval card and core identity editor visible while
   hiding cast extraction, ComfyUI reference generation, and the Qwen3-TTS lab
   behind **Show advanced character tools**.
+- Review keeps the screening room, take decision, shot board, and visual shot
+  strip visible while hiding the detailed shot inspector, continuity controls,
+  camera recipe, and render actions behind **Show advanced shot tools**.
 
 The next implementation order is:
 

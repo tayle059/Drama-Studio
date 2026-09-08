@@ -955,6 +955,18 @@ def advanced_character_tools_style(show=False):
     return '<style>.advanced-character-panel{display:none!important}</style>'
 
 
+def advanced_review_tools_style(show=False):
+    """Hide the detailed shot inspector until a shot needs hands-on editing."""
+    if show:
+        return ''
+    return '<style>.advanced-review-panel{display:none!important}</style>'
+
+
+def advanced_review_tools_visibility(show=False):
+    """Update both the review panel visibility and its fallback CSS guard."""
+    return advanced_review_tools_style(show), gr.Column(visible=bool(show))
+
+
 def approve_story_package(value):
     """Record the first explicit creative approval without starting generation."""
     if not value:
@@ -8363,6 +8375,8 @@ def build_ui():
                         table = gr.Dataframe(headers=['Shot', 'Scene', 'State', 'Cut', 'Seconds', 'Dialogue', 'Audio', 'Resolution', 'Review'], interactive=False, label='Episode shot board')
                         gr.Markdown('### Visual shot strip')
                         shot_strip = gr.HTML(value=shot_strip_html(startup_value, startup_shot_key(startup_value)))
+                        review_tools_toggle = gr.Checkbox(label='Show advanced shot tools', value=False, info='Open the detailed shot editor, continuity controls, camera recipe, and render actions for a selected shot.')
+                        review_tools_style = gr.HTML(value=advanced_review_tools_style(False))
                         selected = gr.Dropdown(choices=[], label='Edit or generate a saved shot', info='Clear this selection to compose a new shot.')
                         with gr.Row():
                             new = gr.Button('New shot')
@@ -8376,7 +8390,7 @@ def build_ui():
                             scene_filter = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Scene', scale=1, info='Focus the browser on one scene.')
                             shot_filter = gr.Dropdown(list(SHOT_FILTERS), value=SHOT_FILTERS[0], label='Show', scale=1)
                             shot_browser_status = gr.Textbox(label='Shot browser', interactive=False, scale=2)
-                    with gr.Column(scale=1):
+                    with gr.Column(scale=1, visible=False) as review_tools_column:
                         character = gr.Dropdown(choices=[], label='Cast', multiselect=True, info='Select every adult visible in this shot. The first selected cast member supplies the primary voice label.')
                         reference_choice = gr.Dropdown(choices=[], label='Reference to use', info='Choose a saved angle or wardrobe reference for this shot.')
                         with gr.Row():
@@ -8805,6 +8819,13 @@ def build_ui():
         project.change(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
         advanced_tools_toggle.change(advanced_create_tools_style, advanced_tools_toggle, advanced_tools_style, queue=False, show_progress='hidden')
         character_tools_toggle.change(advanced_character_tools_style, character_tools_toggle, character_tools_style, queue=False, show_progress='hidden')
+        review_tools_toggle.change(
+            advanced_review_tools_visibility,
+            review_tools_toggle,
+            [review_tools_style, review_tools_column],
+            queue=False,
+            show_progress='hidden',
+        )
         project.change(load_ai_settings_and_discover, project, [lmstudio_endpoint, lmstudio_model, lmstudio_status])
         project.change(cast_ai_state, project, [cast_ai_table, cast_ai_status])
         project.change(load_comfyui_settings, project, [comfy_endpoint, comfy_checkpoint, comfy_identity_mode])

@@ -31,6 +31,11 @@ Characters follows the same pattern: the approval card and identity editor are
 always visible, while cast extraction, ComfyUI reference generation, and the
 Qwen3-TTS voice lab appear after selecting **Show advanced character tools**.
 
+Review follows the same pattern: the screening room, take decision, shot board,
+and visual shot strip stay visible, while the detailed shot inspector,
+continuity controls, camera recipe, and render actions appear after selecting
+**Show advanced shot tools**.
+
 The guided path also has a separate **Cast & style** checkpoint in
 **Characters**. Review the generated identity cards, references, voice
 direction, and visual bible there, then choose **Approve cast & style** before
