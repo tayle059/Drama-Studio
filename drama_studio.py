@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from orchestrator import DEFAULT_ORCHESTRATOR as ORCHESTRATOR, OrchestratorBusy
+from render_telemetry import MemorySampler
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -1434,7 +1435,12 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
                 stderr.flush()
                 shot["render_phase"] = "Wan2GP startup/model load"
                 save_episode(project, episode)
-                completed = subprocess.run(command, cwd=RENDER_ROOT, env=env, stdout=stdout, stderr=stderr, check=False)
+                sampler = MemorySampler().start()
+                try:
+                    completed = subprocess.run(command, cwd=RENDER_ROOT, env=env, stdout=stdout, stderr=stderr, check=False)
+                finally:
+                    shot["render_telemetry"] = sampler.stop()
+                    save_episode(project, episode)
             new_files = [p for p in output_dir.glob("*.mp4") if p.resolve() not in before]
             if completed.returncode != 0 or not new_files:
                 error = f"Wan2GP exited with {completed.returncode}; inspect {stderr_path}"

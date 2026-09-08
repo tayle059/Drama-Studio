@@ -1,4 +1,4 @@
-# Drama Studio 0.99.24
+# Drama Studio 0.99.25
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.24 continues the guided-workflow redesign. Home now shows one
+Version 0.99.25 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -60,6 +60,10 @@ native audio, seeds, presets, and measured render times.
 Episode storage now sits behind a small repository adapter. The Gradio shell
 keeps its existing callbacks, while the same path, load, choice, and status
 contract is available to the packaged desktop shell and independent tests.
+
+Direct renders now sample GPU and system memory while Wan2GP runs. The values
+are attached to the shot and included in episode benchmark reports, so a
+profile change can be based on measured laptop usage rather than guesswork.
 
 Review now starts with a **Review by exception** queue. It lists only included
 shots with missing or failed renders, unresolved take decisions, or saved

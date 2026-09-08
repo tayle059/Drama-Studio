@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$version = '0.99.24'
+$version = '0.99.25'
 $source = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $launcher = Join-Path $PSScriptRoot 'DramaStudio.Launcher'
 $stage = Join-Path $source 'dist\Drama Studio'
@@ -22,6 +22,7 @@ Copy-Item -LiteralPath (Join-Path $source 'whisper_runtime.py') -Destination $st
 Copy-Item -LiteralPath (Join-Path $source 'benchmark.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'model_setup.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'model_setup_report.py') -Destination $stage
+Copy-Item -LiteralPath (Join-Path $source 'render_telemetry.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'model_registry.json') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'requirements.txt') -Destination $stage
 foreach ($package in @('presenters', 'repositories', 'ui', 'workflows')) {

@@ -183,6 +183,8 @@ class CinemaTests(unittest.TestCase):
         self.assertEqual(captured['env']['PYTHONUNBUFFERED'], '1')
         self.assertTrue(captured['env']['NUMBA_CACHE_DIR'].endswith('cache\\numba'))
         self.assertTrue(Path(captured['env']['NUMBA_CACHE_DIR']).is_dir())
+        telemetry = app.load('test')[1]['shots'][0]['render_telemetry']
+        self.assertIn('sample_count', telemetry)
         log_path = self.project / 'rendered' / 'logs' / '0001-startup_check.stdout.log'
         self.assertIn('Launching Wan2GP', log_path.read_text(encoding='utf-8'))
         self.assertIn('startup/model load', (self.project / 'rendered' / 'logs' / '0001-startup_check.stderr.log').read_text(encoding='utf-8'))

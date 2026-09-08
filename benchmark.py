@@ -199,6 +199,9 @@ def benchmark_episode(project_value: str | Path) -> dict[str, Any]:
             "render_seconds": shot.get("render_seconds"),
             "path": str(output),
         }
+        telemetry = shot.get("render_telemetry")
+        if isinstance(telemetry, dict):
+            row["render_telemetry"] = telemetry
         if isinstance(shot.get("render_seconds"), (int, float)):
             total_render_seconds += float(shot["render_seconds"])
         if not output.is_file():
@@ -221,6 +224,10 @@ def benchmark_episode(project_value: str | Path) -> dict[str, Any]:
         shot_rows.append(row)
     rendered = [row for row in shot_rows if row.get("status") == "rendered" and "media" in row]
     workflow = episode.get("workflow", {}) if isinstance(episode.get("workflow", {}), dict) else {}
+    telemetry_rows = [row.get("render_telemetry", {}) for row in shot_rows if isinstance(row.get("render_telemetry"), dict)]
+    gpu_peaks = [item.get("peak_gpu_memory_mib") for item in telemetry_rows if isinstance(item.get("peak_gpu_memory_mib"), (int, float))]
+    system_peaks = [item.get("peak_system_memory_used_mib") for item in telemetry_rows if isinstance(item.get("peak_system_memory_used_mib"), (int, float))]
+    available_values = [item.get("minimum_system_memory_available_mib") for item in telemetry_rows if isinstance(item.get("minimum_system_memory_available_mib"), (int, float))]
     report = {
         "schema_version": 1,
         "created_at": _now(),
@@ -252,6 +259,9 @@ def benchmark_episode(project_value: str | Path) -> dict[str, Any]:
             "total_bytes": total_bytes,
             "total_megabytes": round(total_bytes / (1024 * 1024), 3),
             "errors": len(errors),
+            "peak_gpu_memory_mib": max(gpu_peaks) if gpu_peaks else None,
+            "peak_system_memory_used_mib": max(system_peaks) if system_peaks else None,
+            "minimum_system_memory_available_mib": min(available_values) if available_values else None,
         },
         "errors": errors,
         "shots": shot_rows,
@@ -288,18 +298,21 @@ def write_benchmark_report(project_value: str | Path) -> tuple[Path, Path, dict[
         f"- Average render time: {summary['average_render_seconds'] if summary['average_render_seconds'] is not None else '—'} seconds",
         f"- Verified media duration: {summary['total_media_seconds']} seconds",
         f"- Output size: {summary['total_megabytes']} MB",
+        f"- Peak GPU memory: {summary.get('peak_gpu_memory_mib', '—')} MiB",
+        f"- Peak system memory used: {summary.get('peak_system_memory_used_mib', '—')} MiB",
         "",
         "## Shots",
         "",
-        "| Shot | Status | Render seconds | Duration | Resolution | Audio | File |",
-        "| --- | --- | ---: | ---: | --- | --- | --- |",
+        "| Shot | Status | Render seconds | Duration | Resolution | Audio | Peak GPU MiB | Peak system MiB | File |",
+        "| --- | --- | ---: | ---: | --- | --- | ---: | ---: | --- |",
     ]
     for shot in report["shots"]:
         media = shot.get("media", {}) or {}
         video = media.get("video", {}) or {}
+        telemetry = shot.get("render_telemetry", {}) or {}
         resolution = f"{video.get('width')}×{video.get('height')}" if video.get("width") and video.get("height") else "—"
         lines.append(
-            f"| {shot.get('id', '')} | {shot.get('status', '')} | {shot.get('render_seconds', '—')} | {media.get('duration_seconds', '—')} | {resolution} | {'yes' if media.get('has_audio') else 'no'} | {Path(shot.get('path', '')).name} |"
+            f"| {shot.get('id', '')} | {shot.get('status', '')} | {shot.get('render_seconds', '—')} | {media.get('duration_seconds', '—')} | {resolution} | {'yes' if media.get('has_audio') else 'no'} | {telemetry.get('peak_gpu_memory_mib', '—')} | {telemetry.get('peak_system_memory_used_mib', '—')} | {Path(shot.get('path', '')).name} |"
         )
     if report["errors"]:
         lines.extend(["", "## Errors", "", *[f"- {item}" for item in report["errors"]]])
