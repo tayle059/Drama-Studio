@@ -38,7 +38,12 @@ from whisper_runtime import WhisperRuntime
 from model_setup import inspect_paths, model_reference
 from PIL import Image, ImageDraw, ImageOps
 from presenters.home import render_home
-from workflows.episode_pipeline import empty_episode_stage_snapshot, episode_stage_snapshot
+from workflows.episode_pipeline import (
+    completed_production_stage_count,
+    empty_episode_stage_snapshot,
+    episode_stage_snapshot,
+    production_stage_names,
+)
 
 LOCK = threading.Lock()
 BATCH_CANCEL = threading.Event()
@@ -1848,17 +1853,12 @@ def shared_job_bar_html(value):
         detail = f'{done}/{total} complete' if total else state
         if str(active_run.get('kind', '') or '').casefold() == 'production_pipeline':
             settings = active_run.get('settings', {}) if isinstance(active_run.get('settings', {}), dict) else {}
-            expected_stages = ['dialogue_audio', 'video_render', 'export']
-            if bool(settings.get('generate_visual_review')):
-                expected_stages.insert(-1, 'visual_review')
-            if bool(settings.get('generate_storyboards')):
-                expected_stages.insert(0, 'storyboard_generation')
-            stage_results = active_run.get('stage_results', {}) if isinstance(active_run.get('stage_results', {}), dict) else {}
-            finished_stages = sum(
-                isinstance(stage_results.get(name), dict)
-                and str(stage_results.get(name, {}).get('status', '') or '').casefold() in {'completed', 'skipped'}
-                for name in expected_stages
+            expected_stages = production_stage_names(
+                generate_storyboards=bool(settings.get('generate_storyboards')),
+                generate_visual_review=bool(settings.get('generate_visual_review')),
             )
+            stage_results = active_run.get('stage_results', {}) if isinstance(active_run.get('stage_results', {}), dict) else {}
+            finished_stages = completed_production_stage_count(stage_results, expected_stages)
             child_run = next(
                 (
                     item for item in reversed(runs)

@@ -445,6 +445,9 @@ The first code-separation slice is now implemented:
 - `presenters/home.py` owns the Home hero and stage-rail markup without a
   Gradio or filesystem dependency, so the same view model can be reused by a
   future desktop shell or CLI.
+- The shared production stage order and completed-stage counting also live in
+  the workflow layer, keeping the job bar and resumable pipeline aligned when
+  optional storyboard or visual-review passes are enabled.
 - The Windows packaging script copies both packages explicitly and the Home
   regression suite continues to exercise the adapter contract.
 

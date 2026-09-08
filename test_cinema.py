@@ -2481,6 +2481,13 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('Resume available', bar)
         self.assertIn('video render', bar.lower())
 
+    def test_production_progress_uses_one_shared_stage_order(self):
+        stages = app.production_stage_names(generate_storyboards=True, generate_visual_review=True)
+        self.assertEqual(stages, ['storyboard_generation', 'dialogue_audio', 'video_render', 'visual_review', 'export'])
+        results = {name: {'status': 'completed'} for name in stages[:2]}
+        results['video_render'] = {'status': 'skipped'}
+        self.assertEqual(app.completed_production_stage_count(results, stages), 3)
+
     def test_cast_style_workspace_groups_identity_voice_and_world(self):
         reference = self.root / 'mara.png'
         Image.new('RGB', (96, 96), '#d97706').save(reference)

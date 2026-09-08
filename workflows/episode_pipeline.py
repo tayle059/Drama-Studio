@@ -12,6 +12,30 @@ from __future__ import annotations
 from typing import Any
 
 
+def production_stage_names(*, generate_storyboards: bool = False, generate_visual_review: bool = False) -> list[str]:
+    """Return the persisted child stages in the order used by production.
+
+    Both the production runner and the shared job bar use this contract.  A
+    skipped optional stage still appears in the run record, which keeps resume
+    and progress percentages stable across restarts.
+    """
+    stages = ["dialogue_audio", "video_render", "export"]
+    if generate_visual_review:
+        stages.insert(-1, "visual_review")
+    if generate_storyboards:
+        stages.insert(0, "storyboard_generation")
+    return stages
+
+
+def completed_production_stage_count(stage_results: dict[str, Any], stage_names: list[str]) -> int:
+    """Count completed or intentionally skipped child stages."""
+    return sum(
+        isinstance(stage_results.get(name), dict)
+        and str(stage_results.get(name, {}).get("status", "") or "").casefold() in {"completed", "skipped"}
+        for name in stage_names
+    )
+
+
 def empty_episode_stage_snapshot() -> dict[str, Any]:
     """Return the Home state before an episode has been selected."""
     return {
