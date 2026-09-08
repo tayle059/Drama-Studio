@@ -348,7 +348,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.57 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.58 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -539,6 +539,9 @@ The first code-separation slice is now implemented:
   adapter.
 - Review is now built by `ui/review.py`; its exception queue, screening room,
   advanced shot inspector, and AI review labs share a tested component
+  contract while existing event wiring stays in the adapter.
+- Export is now built by `ui/export.py`; the delivery card, final files, and
+  advanced editorial and production controls share a tested component
   contract while existing event wiring stays in the adapter.
 - `ui/visibility.py` now owns the progressive-disclosure rules for Create,
   Characters, Review, and Export. The Gradio shell imports those helpers while

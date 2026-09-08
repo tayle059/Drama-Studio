@@ -67,6 +67,7 @@ from ui.home import build_home_tab
 from ui.create import build_create_guidance
 from ui.settings import build_settings_tab
 from ui.review import build_review_tab
+from ui.export import build_export_tab
 from workflows.episode_pipeline import (
     completed_production_stage_count,
     empty_episode_stage_snapshot,
@@ -9246,111 +9247,59 @@ def build_ui():
                             voice_status = gr.Textbox(label='Voice generation status', interactive=False, scale=3)
                         voice_preview = gr.Audio(label='Generated voice preview', type='filepath', interactive=False)
                 gr.Markdown('Select a character to load and edit their reference board, appearance, and voice direction. Renaming preserves their links to shots.')
-            with gr.Tab('Export', id='export'):
-                export_delivery_card = gr.HTML(value=export_delivery_card_html(startup_value))
-                export_review_button = gr.Button('Open Review', variant='primary', visible=False, interactive=False)
-                export_tools_toggle = gr.Checkbox(label='Show advanced export tools', value=False, info='Open the timeline editor, recovery controls, render settings, audio bed, and detailed preflight results.')
-                export_tools_style = gr.HTML(value=advanced_export_tools_style(False))
-                summary = gr.Textbox(label='Episode progress', lines=7, interactive=False)
-                gr.Markdown('The shot board defines the cut order. All shots must have a completed take. Export preflight checks the included media before assembly; subtitles use measured durations when available.')
-                with gr.Row():
-                    export_profile = gr.Dropdown(list(core.EXPORT_PROFILES.keys()), value='YouTube landscape · 1080p', label='Delivery profile', info='Saved with the episode so exports are repeatable.')
-                    export_subtitles = gr.Dropdown(list(core.EXPORT_SUBTITLE_MODES), value=core.EXPORT_SUBTITLE_MODES[0], label='Subtitles')
-                with gr.Column(visible=False) as export_advanced_column:
-                    with gr.Row(elem_classes=['advanced-export-panel']):
-                        storyboard_button = gr.Button('Refresh storyboard', visible=False)
-                        storyboard_status = gr.Textbox(label='Storyboard status', interactive=False)
-                    storyboard = gr.Image(label='Storyboard / cut review', type='filepath', interactive=False, elem_classes=['advanced-export-panel'])
-                    with gr.Row(elem_classes=['advanced-export-panel']):
-                        timeline_button = gr.Button('Refresh cut timeline', visible=False)
-                        timeline_status = gr.Textbox(label='Timeline status', interactive=False)
-                    timeline = gr.Image(label='Editorial cut timeline', type='filepath', interactive=False, height=300, elem_classes=['advanced-export-panel'])
-                    timeline_table = gr.Dataframe(
-                        headers=CUT_TIMELINE_HEADERS,
-                        datatype=['number', 'str', 'str', 'bool', 'number', 'number', 'number', 'number', 'str', 'str', 'str', 'str', 'str'],
-                        value=cut_timeline_rows(startup_episode_key()),
-                        interactive=True,
-                        type='array',
-                        label='Editable cut timeline · order, inclusion, and duration are saved to the episode',
-                        elem_classes=['advanced-export-panel'],
-                    )
-                    with gr.Row(elem_classes=['advanced-export-panel']):
-                        load_timeline_table_button = gr.Button('Reload timeline rows', visible=False)
-                        save_timeline_button = gr.Button('Save editorial changes', variant='primary')
-                        timeline_table_status = gr.Textbox(label='Timeline editor', value='Change Order, Include, Duration (s), or Transition, then save.', interactive=False, scale=3)
-                    with gr.Accordion('AI editorial cut plan · local writer', open=False, elem_classes=['advanced-export-panel']):
-                        gr.Markdown('Ask the local writer to compare rendered shots, saved visual reviews, dialogue, and media facts. The plan is review-only until you explicitly apply it; existing human take ratings are preserved.')
-                        with gr.Row():
-                            ai_cut_plan_button = gr.Button('Draft AI cut plan', variant='secondary')
-                            ai_cut_apply_button = gr.Button('Apply AI inclusion recommendations')
-                            ai_cut_status = gr.Textbox(label='AI cut plan status', value='Render shots, then draft a local editorial plan.', interactive=False, scale=3)
-                        ai_cut_summary = gr.Markdown()
-                        ai_cut_table = gr.Dataframe(headers=AI_CUT_HEADERS, value=[], interactive=False, type='array', label='AI editorial recommendations')
-                    with gr.Row(elem_classes=['advanced-export-panel']):
-                        backup_button = gr.Button('Export project backup')
-                        backup_status = gr.Textbox(label='Backup status', interactive=False)
-                    backup_file = gr.File(label='Download project backup', interactive=False, elem_classes=['advanced-export-panel'])
-                    with gr.Accordion('Revision history · undo a saved episode edit', open=False, elem_classes=['advanced-export-panel']):
-                        gr.Markdown('Every meaningful episode save keeps a compact JSON revision. Restore one to recover a previous script, shot list, cast assignment, or export setting without touching the media files.')
-                        with gr.Row():
-                            revision_selector = gr.Dropdown(choices=[], label='Saved episode revision', scale=3)
-                            refresh_revisions_button = gr.Button('Refresh revisions', scale=1, visible=False)
-                            restore_revision_button = gr.Button('Restore selected revision', variant='secondary', scale=1)
-                        revision_status = gr.Textbox(label='Revision status', value='No revisions loaded.', interactive=False)
-                    with gr.Accordion('Render settings', open=False, elem_classes=['advanced-export-panel']):
-                        gr.Markdown('Use 768×448 for the normal landscape preset. If the RTX 5060 runs out of memory, save 512×288 and profile 4, then generate a short test again.')
-                        with gr.Row():
-                            render_resolution = gr.Dropdown(['768x448', '512x288'], label='Resolution', value='768x448')
-                            render_profile = gr.Dropdown([4, 5], label='Memory profile', value=5)
-                            render_steps = gr.Number(label='Steps', value=8, precision=0, minimum=4, maximum=30)
-                        workflow_status = gr.Textbox(label='Render settings status', interactive=False)
-                        workflow_save = gr.Button('Save render settings')
-                    with gr.Accordion('Music and ambience bed', open=False, elem_classes=['advanced-export-panel']):
-                        gr.Markdown('Add a permitted local music or ambience file for the episode. The bed loops to the final cut, is mixed under dialogue and shot audio, and is saved with the export metadata. Leave it empty for shot audio only.')
-                        with gr.Row():
-                            audio_bed_upload = gr.Audio(label='Episode music / ambience', sources=['upload'], type='filepath', scale=3)
-                            audio_bed_gain = gr.Slider(-60, 6, value=-18, step=1, label='Bed gain (dB)', scale=1)
-                            audio_bed_loop = gr.Checkbox(value=True, label='Loop to cut length', scale=1)
-                        with gr.Row():
-                            save_audio_bed_button = gr.Button('Save audio bed', variant='secondary')
-                            clear_audio_bed_button = gr.Button('Clear audio bed')
-                            audio_bed_status = gr.Textbox(label='Audio bed status', value='No episode audio bed saved. Export will use shot audio only.', interactive=False, scale=3)
-                    with gr.Accordion('Supervised production pipeline', open=False, elem_classes=['advanced-export-panel']):
-                        gr.Markdown('Run the episode in order: validate the queue, optionally generate storyboard stills, generate missing saved dialogue audio, render the selected shots, then assemble the delivery file. Every stage is persisted and can be recovered from the orchestration history. Pause waits between shots or stages; Stop finishes the active stage.')
-                        with gr.Row():
-                            production_scope = gr.Dropdown(list(BATCH_SCOPES), value='Included cut only', label='Pipeline shot scope', info='Included cut only is the safest delivery run.', scale=2)
-                            production_scene = gr.Dropdown(choices=[ALL_SCENES], value=ALL_SCENES, label='Pipeline scene', info='Render and voice only one scene when iterating on an episode.', scale=2)
-                            production_generate_dialogue = gr.Checkbox(value=True, label='Generate saved dialogue audio', info='Uses each character’s saved Qwen3-TTS voice before video rendering.', scale=1)
-                            production_generate_storyboards = gr.Checkbox(value=False, label='Generate storyboard stills', info='Run the local ComfyUI planning pass before voices and video.', scale=1)
-                            production_run_button = gr.Button('Run supervised pipeline', variant='primary', scale=1)
-                            production_pause_button = gr.Button('Pause pipeline')
-                            production_resume_button = gr.Button('Resume pipeline')
-                            production_stop_button = gr.Button('Stop after current stage', variant='stop', scale=1)
-                        production_storyboard_scope = gr.Dropdown(
-                            list(STORYBOARD_SCOPES),
-                            value=STORYBOARD_SCOPES[0],
-                            label='Storyboard scope',
-                            info='Missing stills is the safest default. The selected pipeline scene is respected.',
-                        )
-                        with gr.Row():
-                            production_resume_button = gr.Button('Resume last interrupted pipeline', variant='secondary')
-                            production_resume_status = gr.Textbox(label='Recovery status', value='No interrupted production pipeline with saved settings is available.', interactive=False, scale=3)
-                        production_status = gr.Textbox(label='Production pipeline status', value='Choose a scope, then run the pipeline preflight.', interactive=False)
-                    with gr.Row(elem_classes=['advanced-export-panel']):
-                        export_preflight_button = gr.Button('Preflight export')
-                        export_preflight_status = gr.Textbox(label='Export readiness', value='Run an export check before assembling the episode.', interactive=False, scale=3)
-                    export_preflight_table = gr.Dataframe(headers=['Item', 'State', 'Result', 'Details'], interactive=False, type='array', label='Export gate', elem_classes=['advanced-export-panel'])
-                    with gr.Row(elem_classes=['advanced-export-panel']):
-                        delivery_package_button = gr.Button('Create delivery package')
-                        delivery_package_file = gr.File(label='Download delivery package', interactive=False, scale=2)
-                        delivery_package_status = gr.Textbox(label='Delivery package', value='Export an episode, then create a compact handoff ZIP.', interactive=False, scale=2)
-                assemble = gr.Button('Export episode', variant='primary', visible=False, interactive=False)
-                final = gr.Video(label='Episode screening', interactive=False)
-                download = gr.File(label='Download episode')
-                manifest_file = gr.File(label='Delivery manifest', interactive=False)
-                manifest_status = gr.Textbox(label='Handoff manifest', value='No delivery manifest yet. Export an episode to create one.', interactive=False)
-                edit_list_file = gr.File(label='Edit decision list (CSV)', interactive=False)
-                edit_list_status = gr.Textbox(label='Edit list', value='Export an episode to create a portable shot-timing CSV.', interactive=False)
+            export_components = build_export_tab(
+                startup_delivery_card=export_delivery_card_html(startup_value),
+                startup_timeline_rows=cut_timeline_rows(startup_episode_key()),
+                export_profiles=list(core.EXPORT_PROFILES.keys()),
+                subtitle_modes=list(core.EXPORT_SUBTITLE_MODES),
+                cut_timeline_headers=CUT_TIMELINE_HEADERS,
+                ai_cut_headers=AI_CUT_HEADERS,
+                batch_scopes=BATCH_SCOPES,
+                storyboard_scopes=STORYBOARD_SCOPES,
+                all_scenes=ALL_SCENES,
+                ai_cut_plan_start_status='Render shots, then draft a local editorial plan.',
+            )
+            (
+                export_delivery_card, export_review_button, export_tools_toggle,
+                export_tools_style, summary, export_profile, export_subtitles,
+                export_advanced_column, storyboard_button, storyboard_status, storyboard,
+                timeline_button, timeline_status, timeline, timeline_table,
+                load_timeline_table_button, save_timeline_button, timeline_table_status,
+                ai_cut_plan_button, ai_cut_apply_button, ai_cut_status, ai_cut_summary,
+                ai_cut_table, backup_button, backup_status, backup_file, revision_selector,
+                refresh_revisions_button, restore_revision_button, revision_status,
+                render_resolution, render_profile, render_steps, workflow_status,
+                workflow_save, audio_bed_upload, audio_bed_gain, audio_bed_loop,
+                save_audio_bed_button, clear_audio_bed_button, audio_bed_status,
+                production_scope, production_scene, production_generate_dialogue,
+                production_generate_storyboards, production_run_button,
+                production_pause_button, production_resume_button, production_stop_button,
+                production_storyboard_scope, production_resume_status, production_status,
+                export_preflight_button, export_preflight_status, export_preflight_table,
+                delivery_package_button, delivery_package_file, delivery_package_status,
+                assemble, final, download, manifest_file, manifest_status, edit_list_file,
+                edit_list_status,
+            ) = (export_components[name] for name in (
+                'export_delivery_card', 'export_review_button', 'export_tools_toggle',
+                'export_tools_style', 'summary', 'export_profile', 'export_subtitles',
+                'export_advanced_column', 'storyboard_button', 'storyboard_status', 'storyboard',
+                'timeline_button', 'timeline_status', 'timeline', 'timeline_table',
+                'load_timeline_table_button', 'save_timeline_button', 'timeline_table_status',
+                'ai_cut_plan_button', 'ai_cut_apply_button', 'ai_cut_status', 'ai_cut_summary',
+                'ai_cut_table', 'backup_button', 'backup_status', 'backup_file', 'revision_selector',
+                'refresh_revisions_button', 'restore_revision_button', 'revision_status',
+                'render_resolution', 'render_profile', 'render_steps', 'workflow_status',
+                'workflow_save', 'audio_bed_upload', 'audio_bed_gain', 'audio_bed_loop',
+                'save_audio_bed_button', 'clear_audio_bed_button', 'audio_bed_status',
+                'production_scope', 'production_scene', 'production_generate_dialogue',
+                'production_generate_storyboards', 'production_run_button',
+                'production_pause_button', 'production_resume_button', 'production_stop_button',
+                'production_storyboard_scope', 'production_resume_status', 'production_status',
+                'export_preflight_button', 'export_preflight_status', 'export_preflight_table',
+                'delivery_package_button', 'delivery_package_file', 'delivery_package_status',
+                'assemble', 'final', 'download', 'manifest_file', 'manifest_status', 'edit_list_file',
+                'edit_list_status',
+            ))
             settings_components = build_settings_tab(
                 startup_runtime_status=startup_runtime_status,
                 startup_runtime_rows=startup_runtime_rows,
