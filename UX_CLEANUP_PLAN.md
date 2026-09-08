@@ -348,7 +348,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.58 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.59 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -543,6 +543,9 @@ The first code-separation slice is now implemented:
 - Export is now built by `ui/export.py`; the delivery card, final files, and
   advanced editorial and production controls share a tested component
   contract while existing event wiring stays in the adapter.
+- Characters is now built by `ui/characters.py`; cast/style approval, identity
+  editing, ComfyUI references, and Qwen3-TTS controls share a tested component
+  contract while the existing approval and generation callbacks remain wired.
 - `ui/visibility.py` now owns the progressive-disclosure rules for Create,
   Characters, Review, and Export. The Gradio shell imports those helpers while
   tests can exercise the same visibility decisions without constructing the
