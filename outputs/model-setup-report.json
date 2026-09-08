@@ -1,14 +1,25 @@
 {
-  "generated_at": "2026-09-07T19:07:37.690455+00:00",
+  "generated_at": "2026-09-08T10:16:53.575343+00:00",
   "disk": {
-    "free_bytes": 86080622592,
-    "free_gb": 80.17,
+    "free_bytes": 40141393920,
+    "free_gb": 37.38,
     "preserve_gb": 25,
     "reserve_ok": true
   },
   "gpu": {
     "ready": true,
-    "detail": "NVIDIA GeForce RTX 5060 Laptop GPU, 8151, 194, 610.47"
+    "detail": "NVIDIA GeForce RTX 5060 Laptop GPU, 8151, 118, 610.47"
+  },
+  "runtime": {
+    "python": "3.11.14",
+    "packages": {
+      "torch": "2.10.0+cu130",
+      "transformers": "4.54.0",
+      "tokenizers": "0.21.4",
+      "gradio": "5.29.0",
+      "mmgp": "3.7.14"
+    },
+    "executable": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\.venv\\Scripts\\python.exe"
   },
   "comfyui": "http://127.0.0.1:8188",
   "models": [
@@ -58,7 +69,7 @@
       ],
       "installed": true,
       "managed_externally": false,
-      "size_bytes": 87794879808,
+      "size_bytes": 87785997596,
       "revision": "installed Wan2GP preset",
       "provider": "wan2gp",
       "health": {
@@ -196,9 +207,9 @@
         "runtime": "python_service",
         "license": "Apache-2.0",
         "enabled": true,
-        "ready": true,
-        "state": "ready",
-        "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base.",
+        "ready": false,
+        "state": "dependency-missing",
+        "detail": "Model files are present, but Python package 'qwen_tts' is not installed.",
         "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base",
         "loaded_models": []
       }
@@ -220,9 +231,9 @@
         "runtime": "python_service",
         "license": "Apache-2.0",
         "enabled": true,
-        "ready": true,
-        "state": "ready",
-        "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign.",
+        "ready": false,
+        "state": "dependency-missing",
+        "detail": "Model files are present, but Python package 'qwen_tts' is not installed.",
         "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign",
         "loaded_models": []
       }
@@ -244,9 +255,9 @@
         "runtime": "python_service",
         "license": "MIT",
         "enabled": true,
-        "ready": true,
-        "state": "ready",
-        "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo.",
+        "ready": false,
+        "state": "dependency-missing",
+        "detail": "Model files are present, but Python package 'transformers' is not installed.",
         "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo",
         "loaded_models": []
       }
@@ -374,9 +385,9 @@
       "runtime": "python_service",
       "license": "Apache-2.0",
       "enabled": true,
-      "ready": true,
-      "state": "ready",
-      "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base.",
+      "ready": false,
+      "state": "dependency-missing",
+      "detail": "Model files are present, but Python package 'qwen_tts' is not installed.",
       "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base",
       "loaded_models": []
     },
@@ -387,9 +398,9 @@
       "runtime": "python_service",
       "license": "Apache-2.0",
       "enabled": true,
-      "ready": true,
-      "state": "ready",
-      "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign.",
+      "ready": false,
+      "state": "dependency-missing",
+      "detail": "Model files are present, but Python package 'qwen_tts' is not installed.",
       "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign",
       "loaded_models": []
     },
@@ -400,9 +411,9 @@
       "runtime": "python_service",
       "license": "MIT",
       "enabled": true,
-      "ready": true,
-      "state": "ready",
-      "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo.",
+      "ready": false,
+      "state": "dependency-missing",
+      "detail": "Model files are present, but Python package 'transformers' is not installed.",
       "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo",
       "loaded_models": []
     },
