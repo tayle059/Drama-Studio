@@ -1986,10 +1986,10 @@ def orchestration_job_rows(value):
     return rows, f'{len(jobs)} persisted orchestration job(s).'
 
 
-def orchestration_job_choices(value, current=None):
-    """Hydrate the job selector used by retry and cancel controls."""
+def _orchestration_job_choice_values(value, current=None):
+    """Return persisted provider-job choices without creating a UI component."""
     if not value:
-        return gr.Dropdown(choices=[], value=None)
+        return [], None
     path, _ = load(value)
     jobs = ORCHESTRATOR.list_jobs(path)[:50]
     choices = [
@@ -1998,6 +1998,12 @@ def orchestration_job_choices(value, current=None):
     ]
     ids = [item[1] for item in choices]
     selected = current if current in ids else (ids[0] if ids else None)
+    return choices, selected
+
+
+def orchestration_job_choices(value, current=None):
+    """Hydrate the job selector used by retry and cancel controls."""
+    choices, selected = _orchestration_job_choice_values(value, current)
     return gr.Dropdown(choices=choices, value=selected)
 
 
@@ -8573,7 +8579,10 @@ def build_ui():
         startup_orchestration_rows, startup_orchestration_status = orchestration_diagnostics(startup_value)
         startup_handoff_rows, startup_handoff_status = orchestration_handoff_rows(startup_value)
         startup_orchestration_jobs, startup_orchestration_job_status = orchestration_job_rows(startup_value)
-        startup_orchestration_job_choices = orchestration_job_choices(startup_value)
+        # Compute startup data without instantiating a second dropdown. Calling
+        # the component-returning callback here would register an orphan control
+        # above the masthead on the guided workspace.
+        startup_orchestration_job_choices, startup_orchestration_job_value = _orchestration_job_choice_values(startup_value)
         gr.Markdown('# DRAMA STUDIO\nYour local AI showrunner', elem_id='masthead')
         job_bar = gr.HTML(value=startup_job_bar, elem_id='studio-job-status')
         with gr.Row():
@@ -9187,7 +9196,7 @@ def build_ui():
                         orchestration_job_status = gr.Textbox(label='Provider job history', value=startup_orchestration_job_status, interactive=False, scale=3)
                         recover_orchestration_button = gr.Button('Recover interrupted jobs', scale=1)
                     with gr.Row():
-                        orchestration_job_selector = gr.Dropdown(label='Selected provider job', choices=startup_orchestration_job_choices.choices, value=startup_orchestration_job_choices.value, scale=3)
+                        orchestration_job_selector = gr.Dropdown(label='Selected provider job', choices=startup_orchestration_job_choices, value=startup_orchestration_job_value, scale=3)
                         cancel_orchestration_button = gr.Button('Cancel selected job', scale=1)
                         retry_orchestration_button = gr.Button('Retry selected job', scale=1)
                     orchestration_job_table = gr.Dataframe(

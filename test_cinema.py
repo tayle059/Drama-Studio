@@ -216,6 +216,23 @@ class CinemaTests(unittest.TestCase):
         self.assertTrue(retry_rows)
         self.assertTrue(hasattr(retry_selector, 'choices'))
 
+    def test_orchestration_job_startup_data_does_not_create_a_component(self):
+        app.ORCHESTRATOR.start_job(
+            self.project,
+            role='writing',
+            model_id='writer-qwen3.8-9b-uncensored',
+            kind='screenplay_draft',
+            payload={'prompt': 'draft'},
+        )
+        choices, selected = app._orchestration_job_choice_values('test')
+        self.assertTrue(choices)
+        self.assertEqual(selected, choices[0][1])
+        # Event callbacks still return a Gradio update, while build_ui uses the
+        # pure data helper so no orphan dropdown is rendered above the masthead.
+        hydrated = app.orchestration_job_choices('test')
+        self.assertEqual(hydrated.choices, choices)
+        self.assertEqual(hydrated.value, selected)
+
     def test_replayable_orchestrator_retry_runs_original_operation(self):
         queued = app.ORCHESTRATOR.start_job(
             self.project,
