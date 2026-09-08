@@ -348,7 +348,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.49 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.52 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -514,6 +514,11 @@ The first code-separation slice is now implemented:
 - `presenters/camera.py` owns the camera viewfinder SVG and reproducible
   full-frame estimates without Gradio or persistence dependencies; the adapter
   keeps the legacy callback names for the advanced shot editor.
+- `ui/app.py` owns the shared shell stylesheet, keeping the visual asset
+  independent from the adapter as the packaged UI is split into modules.
+- `ui/home.py` constructs the compact Home workspace and returns semantic
+  component names for the existing callback wiring; its builder is covered by
+  a focused regression test.
 - The Home episode slate is also rendered in `presenters/home.py` from
   repository rows, keeping card layout out of the monolithic UI module.
 - The shared production stage order and completed-stage counting also live in

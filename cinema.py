@@ -63,6 +63,7 @@ from ui.visibility import (
 )
 from ui.job_controls import job_controls_decision
 from ui.app import APP_CSS
+from ui.home import build_home_tab
 from workflows.episode_pipeline import (
     completed_production_stage_count,
     empty_episode_stage_snapshot,
@@ -8916,33 +8917,32 @@ def build_ui():
                 import_upload = gr.File(label='Import project backup (.zip)', file_types=['.zip'], type='filepath')
                 import_button = gr.Button('Import backup')
         with gr.Tabs(selected='home') as main_tabs:
-            with gr.Tab('Home', id='home'):
-                gr.Markdown('## Make your next episode\nDrama Studio keeps the technical work in the background and brings you the next creative decision.')
-                home_summary = gr.HTML(value=startup_home_summary)
-                home_continue_button = gr.Button(startup_home_action, variant='primary')
-                home_stage_rail = gr.HTML(value=startup_home_stages)
-                with gr.Row():
-                    sample_episode_button = gr.Button('Open one-minute sample', variant='secondary', visible=bool(sample_episode_key() and sample_video_path()))
-                    sample_episode_status = gr.Markdown(value='', visible=False, elem_classes=['sample-status'])
-                sample_preview_video = gr.Video(label='One-minute sample preview', value=None, visible=False, interactive=False)
-                gr.Markdown('### Your episodes')
-                home_library_cards = gr.HTML(value=startup_library_cards)
-                library_status = gr.Textbox(label='Series slate', value=startup_library_status, interactive=False, visible=False)
-                refresh_library_button = gr.Button('Refresh series library', visible=False)
-                library_table = gr.Dataframe(
-                    value=startup_library_rows,
-                    headers=['Episode', 'Title', 'Status', 'Rendered', 'In cut', 'Planned minutes', 'Template', 'Updated'],
-                    interactive=False,
-                    type='array',
-                    label='Recent episodes',
-                    visible=False,
-                )
-                # Existing callbacks continue to update these compatibility
-                # components while Home transitions to its compact view model.
-                dashboard_markdown = gr.Markdown(startup_dashboard, visible=False)
-                dashboard_next = gr.Textbox(value=startup_next, interactive=False, visible=False)
-                dashboard_table = gr.Dataframe(value=startup_rows, headers=['Area', 'Status', 'Details'], interactive=False, type='array', visible=False)
-                refresh_dashboard_button = gr.Button('Refresh overview', visible=False)
+            home_components = build_home_tab(
+                startup_home_summary=startup_home_summary,
+                startup_home_action=startup_home_action,
+                startup_home_stages=startup_home_stages,
+                startup_library_cards=startup_library_cards,
+                startup_library_rows=startup_library_rows,
+                startup_library_status=startup_library_status,
+                startup_dashboard=startup_dashboard,
+                startup_next=startup_next,
+                startup_rows=startup_rows,
+                sample_available=bool(sample_episode_key() and sample_video_path()),
+            )
+            home_summary = home_components['home_summary']
+            home_continue_button = home_components['home_continue_button']
+            home_stage_rail = home_components['home_stage_rail']
+            sample_episode_button = home_components['sample_episode_button']
+            sample_episode_status = home_components['sample_episode_status']
+            sample_preview_video = home_components['sample_preview_video']
+            home_library_cards = home_components['home_library_cards']
+            library_status = home_components['library_status']
+            refresh_library_button = home_components['refresh_library_button']
+            library_table = home_components['library_table']
+            dashboard_markdown = home_components['dashboard_markdown']
+            dashboard_next = home_components['dashboard_next']
+            dashboard_table = home_components['dashboard_table']
+            refresh_dashboard_button = home_components['refresh_dashboard_button']
             with gr.Tab('Create', id='create'):
                 gr.Markdown('## Build the story package\nDescribe the episode once. The local writer will create the beats, screenplay, cast suggestions, visual direction, scenes, and shot plan. Nothing visual is generated until you approve the package.')
                 with gr.Row():
