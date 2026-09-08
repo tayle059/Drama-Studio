@@ -1455,6 +1455,14 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
         shot.pop("render_started_at", None)
         save_episode(project, episode)
         raise
+    except KeyboardInterrupt:
+        if shot.get("status") == "rendering":
+            shot["status"] = "error"
+            shot["last_error"] = "Render was interrupted before a completed video was recorded; retry this shot."
+            shot.pop("render_phase", None)
+            shot.pop("render_started_at", None)
+            save_episode(project, episode)
+        raise
     except Exception:
         if shot.get("status") == "rendering":
             shot["status"] = "error"

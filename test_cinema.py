@@ -142,6 +142,16 @@ class CinemaTests(unittest.TestCase):
                 app.core.render_shot(self.project)
         self.assertEqual(app.load('test')[1]['shots'][0]['status'], 'error')
 
+    def test_keyboard_interrupt_marks_render_retryable(self):
+        app.core.add_shot(self.project, 'interrupt-shot', 'Kitchen', 'reaction', 'She waits.')
+        with patch.object(app.core.subprocess, 'run', side_effect=KeyboardInterrupt()):
+            with self.assertRaises(KeyboardInterrupt):
+                app.core.render_shot(self.project)
+        shot = app.load('test')[1]['shots'][0]
+        self.assertEqual(shot['status'], 'error')
+        self.assertIn('interrupted', shot['last_error'].lower())
+        self.assertNotIn('render_phase', shot)
+
     def test_render_launches_wan2gp_with_unbuffered_output(self):
         app.core.add_shot(self.project, 'startup-check', 'Kitchen', 'reaction', 'She waits.')
         captured = {}

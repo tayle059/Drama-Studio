@@ -178,6 +178,15 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(recovered['history'][-1]['status'], 'orphaned')
         self.assertFalse(restarted.status()['busy'])
 
+    def test_keyboard_interrupt_persists_failed_job_and_releases_gpu(self):
+        with self.assertRaises(KeyboardInterrupt):
+            with self.orchestrator.job(self.root / 'episode', role='video', model_id='video-ltx2.5-distilled-nvfp4') as job:
+                raise KeyboardInterrupt()
+        saved = json.loads((self.root / 'episode' / 'jobs' / f"{job['id']}.json").read_text(encoding='utf-8'))
+        self.assertEqual(saved['status'], 'failed')
+        self.assertIn('Inspect the saved job log', saved['recovery'])
+        self.assertFalse(self.orchestrator.status()['busy'])
+
     def test_queue_controls_cancel_retry_and_recover(self):
         project = self.root / 'episode'
         queued = self.orchestrator.start_job(

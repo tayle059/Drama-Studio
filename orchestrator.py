@@ -632,7 +632,7 @@ class Orchestrator:
             restoration: list[str] = []
             try:
                 yield job
-            except Exception as exc:
+            except (Exception, KeyboardInterrupt) as exc:
                 elapsed = round(time.monotonic() - started, 2)
                 restoration = self.restore_provider(role, endpoint=endpoint)
                 job = self._update_job(
