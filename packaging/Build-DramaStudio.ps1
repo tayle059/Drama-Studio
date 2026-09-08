@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$version = '0.99.20'
+$version = '0.99.21'
 $source = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $launcher = Join-Path $PSScriptRoot 'DramaStudio.Launcher'
 $stage = Join-Path $source 'dist\Drama Studio'
@@ -24,7 +24,7 @@ Copy-Item -LiteralPath (Join-Path $source 'model_setup.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'model_setup_report.py') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'model_registry.json') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'requirements.txt') -Destination $stage
-foreach ($package in @('presenters', 'workflows')) {
+foreach ($package in @('presenters', 'ui', 'workflows')) {
     $packageSource = Join-Path $source $package
     if (Test-Path $packageSource) {
         $packageStage = Join-Path $stage $package

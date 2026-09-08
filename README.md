@@ -1,4 +1,4 @@
-# Drama Studio 0.99.20
+# Drama Studio 0.99.21
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.20 continues the guided-workflow redesign. Home now shows one
+Version 0.99.21 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -92,6 +92,9 @@ The local model registry lives in [model_registry.json](model_registry.json), an
 serialization, persisted job records, artifact tracking, and best-effort LM
 Studio unload/restore. [provider_runtime.py](provider_runtime.py) probes whether
 each registered local runtime is installed and reachable before work is queued.
+The progressive-disclosure rules are shared in [ui/visibility.py](ui/visibility.py)
+so the guided shell and future desktop surfaces use the same advanced-inspector
+behavior.
 Image jobs pass the saved ComfyUI endpoint through that same orchestrator, so
 cache release and provider bookkeeping follow a custom local ComfyUI address.
 Writing and visual-review jobs also pass their selected LM Studio model through

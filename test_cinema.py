@@ -2766,6 +2766,13 @@ MARA follows him outside, holding the unopened envelope.'''
         self.assertIn('display:none', app.advanced_create_tools_style(False))
         self.assertEqual(app.advanced_create_tools_style(True), '')
 
+    def test_workspace_visibility_helpers_are_backed_by_ui_module(self):
+        from ui import visibility
+
+        self.assertIs(app.advanced_create_focus_style, visibility.advanced_create_focus_style)
+        self.assertIs(app.advanced_review_tools_visibility_all, visibility.advanced_review_tools_visibility_all)
+        self.assertEqual(tuple(app.ADVANCED_CREATE_FOCUSES), tuple(visibility.ADVANCED_CREATE_FOCUSES))
+
     def test_advanced_create_focus_reveals_one_stage_at_a_time(self):
         hidden = app.advanced_create_focus_style(False, 'None')
         self.assertIn('advanced-create-story', hidden)
