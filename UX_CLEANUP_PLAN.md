@@ -348,7 +348,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.55 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.56 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -534,6 +534,9 @@ The first code-separation slice is now implemented:
   optional storyboard or visual-review passes are enabled.
 - The Windows packaging script copies both packages explicitly and the Home
   regression suite continues to exercise the adapter contract.
+- Settings & diagnostics is now built by `ui/settings.py`, with a focused
+  component contract test, while the existing callback wiring remains in the
+  adapter.
 - `ui/visibility.py` now owns the progressive-disclosure rules for Create,
   Characters, Review, and Export. The Gradio shell imports those helpers while
   tests can exercise the same visibility decisions without constructing the

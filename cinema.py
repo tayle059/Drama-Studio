@@ -65,6 +65,7 @@ from ui.job_controls import job_controls_decision
 from ui.app import APP_CSS
 from ui.home import build_home_tab
 from ui.create import build_create_guidance
+from ui.settings import build_settings_tab
 from workflows.episode_pipeline import (
     completed_production_stage_count,
     empty_episode_stage_snapshot,
@@ -9419,88 +9420,54 @@ def build_ui():
                 manifest_status = gr.Textbox(label='Handoff manifest', value='No delivery manifest yet. Export an episode to create one.', interactive=False)
                 edit_list_file = gr.File(label='Edit decision list (CSV)', interactive=False)
                 edit_list_status = gr.Textbox(label='Edit list', value='Export an episode to create a portable shot-timing CSV.', interactive=False)
-            with gr.Tab('Settings & diagnostics', id='settings'):
-                gr.Markdown('## Settings & diagnostics\nModel details, performance checks, and recovery tools live here so the creative workflow can stay focused.')
-                with gr.Row():
-                    system_check_button = gr.Button('Run system check', variant='primary', scale=1)
-                    settings_status = gr.Textbox(label='System status', value='The last saved checks are shown below.', interactive=False, scale=3)
-                with gr.Accordion('System readiness', open=True):
-                    runtime_status = gr.Textbox(label='Renderer status', value=startup_runtime_status, interactive=False)
-                    refresh_runtime_button = gr.Button('Check renderer', visible=False)
-                    runtime_table = gr.Dataframe(
-                        value=startup_runtime_rows,
-                        headers=['Check', 'Status', 'Details'],
-                        interactive=False,
-                        type='array',
-                        label='Local runtime checks',
-                    )
-                    provider_benchmark_status = gr.Textbox(label='Provider status', value=startup_provider_benchmark_status, interactive=False)
-                    provider_benchmark_button = gr.Button('Run provider benchmark', visible=False)
-                    provider_benchmark_table = gr.Dataframe(
-                        value=startup_provider_benchmark_rows,
-                        headers=['Provider', 'Role', 'State', 'Runtime', 'Probe ms', 'Detail'],
-                        interactive=False,
-                        type='array',
-                        label='Local provider readiness',
-                    )
-                with gr.Accordion('Episode workflow details', open=False):
-                    workflow_map_status = gr.Textbox(label='Workflow status', value=startup_workflow_status, interactive=False)
-                    refresh_workflow_map_button = gr.Button('Refresh workflow map', visible=False)
-                    workflow_map_image = gr.Image(label='Production workflow', value=startup_workflow_image, type='filepath', interactive=False, height=300)
-                    workflow_canvas = gr.HTML(value=startup_workflow_canvas)
-                    workflow_map_table = gr.Dataframe(
-                        value=startup_workflow_rows,
-                        headers=['Stage', 'Status', 'Evidence', 'Next action'],
-                        interactive=False,
-                        type='array',
-                        label='Workflow stages',
-                    )
-                with gr.Accordion('Performance benchmark', open=False):
-                    gr.Markdown('Inspect existing rendered takes and record media facts without starting a new render.')
-                    with gr.Row():
-                        benchmark_button = gr.Button('Run performance benchmark', scale=1)
-                        benchmark_status = gr.Textbox(label='Benchmark status', value=startup_benchmark_status, interactive=False, scale=3)
-                    benchmark_table = gr.Dataframe(
-                        value=startup_benchmark_rows,
-                        headers=['Shot', 'State', 'Render seconds', 'Duration', 'Resolution', 'Audio', 'Result'],
-                        interactive=False,
-                        type='array',
-                        label='Measured takes',
-                    )
-                with gr.Accordion('Advanced model details', open=False):
-                    orchestration_status = gr.Textbox(label='Orchestrator status', value=startup_orchestration_status, interactive=False)
-                    refresh_orchestration_button = gr.Button('Check model scheduler', visible=False)
-                    orchestration_table = gr.Dataframe(
-                        value=startup_orchestration_rows,
-                        headers=['Service', 'Status', 'Details'],
-                        interactive=False,
-                        type='array',
-                        label='Model and GPU scheduler',
-                    )
-                    handoff_status = gr.Textbox(label='Handoff status', value=startup_handoff_status, interactive=False)
-                    refresh_handoff_button = gr.Button('Refresh handoff plan', visible=False)
-                    handoff_table = gr.Dataframe(
-                        value=startup_handoff_rows,
-                        headers=['Stage', 'Model', 'Runtime', 'State', 'Switch behavior', 'Provider detail'],
-                        interactive=False,
-                        type='array',
-                        label='Production model handoff',
-                    )
-                with gr.Accordion('Job history and recovery', open=False):
-                    with gr.Row():
-                        orchestration_job_status = gr.Textbox(label='Provider job history', value=startup_orchestration_job_status, interactive=False, scale=3)
-                        recover_orchestration_button = gr.Button('Recover interrupted jobs', scale=1)
-                    with gr.Row():
-                        orchestration_job_selector = gr.Dropdown(label='Selected provider job', choices=startup_orchestration_job_choices, value=startup_orchestration_job_value, scale=3)
-                        cancel_orchestration_button = gr.Button('Cancel selected job', scale=1)
-                        retry_orchestration_button = gr.Button('Retry selected job', scale=1)
-                    orchestration_job_table = gr.Dataframe(
-                        value=startup_orchestration_jobs,
-                        headers=['Job', 'Kind', 'Role', 'Status', 'Model', 'Seconds', 'Error', 'Recovery'],
-                        interactive=False,
-                        type='array',
-                        label='Recent orchestration jobs',
-                    )
+            settings_components = build_settings_tab(
+                startup_runtime_status=startup_runtime_status,
+                startup_runtime_rows=startup_runtime_rows,
+                startup_provider_benchmark_status=startup_provider_benchmark_status,
+                startup_provider_benchmark_rows=startup_provider_benchmark_rows,
+                startup_workflow_status=startup_workflow_status,
+                startup_workflow_image=startup_workflow_image,
+                startup_workflow_canvas=startup_workflow_canvas,
+                startup_workflow_rows=startup_workflow_rows,
+                startup_benchmark_status=startup_benchmark_status,
+                startup_benchmark_rows=startup_benchmark_rows,
+                startup_orchestration_status=startup_orchestration_status,
+                startup_orchestration_rows=startup_orchestration_rows,
+                startup_handoff_status=startup_handoff_status,
+                startup_handoff_rows=startup_handoff_rows,
+                startup_orchestration_job_status=startup_orchestration_job_status,
+                startup_orchestration_job_choices=startup_orchestration_job_choices,
+                startup_orchestration_job_value=startup_orchestration_job_value,
+                startup_orchestration_jobs=startup_orchestration_jobs,
+            )
+            system_check_button = settings_components['system_check_button']
+            settings_status = settings_components['settings_status']
+            runtime_status = settings_components['runtime_status']
+            refresh_runtime_button = settings_components['refresh_runtime_button']
+            runtime_table = settings_components['runtime_table']
+            provider_benchmark_status = settings_components['provider_benchmark_status']
+            provider_benchmark_button = settings_components['provider_benchmark_button']
+            provider_benchmark_table = settings_components['provider_benchmark_table']
+            workflow_map_status = settings_components['workflow_map_status']
+            refresh_workflow_map_button = settings_components['refresh_workflow_map_button']
+            workflow_map_image = settings_components['workflow_map_image']
+            workflow_canvas = settings_components['workflow_canvas']
+            workflow_map_table = settings_components['workflow_map_table']
+            benchmark_button = settings_components['benchmark_button']
+            benchmark_status = settings_components['benchmark_status']
+            benchmark_table = settings_components['benchmark_table']
+            orchestration_status = settings_components['orchestration_status']
+            refresh_orchestration_button = settings_components['refresh_orchestration_button']
+            orchestration_table = settings_components['orchestration_table']
+            handoff_status = settings_components['handoff_status']
+            refresh_handoff_button = settings_components['refresh_handoff_button']
+            handoff_table = settings_components['handoff_table']
+            orchestration_job_status = settings_components['orchestration_job_status']
+            recover_orchestration_button = settings_components['recover_orchestration_button']
+            orchestration_job_selector = settings_components['orchestration_job_selector']
+            cancel_orchestration_button = settings_components['cancel_orchestration_button']
+            retry_orchestration_button = settings_components['retry_orchestration_button']
+            orchestration_job_table = settings_components['orchestration_job_table']
         board_outputs = [summary, table, character, selected, cast_selected, story_plan_preview, queue_table, queue_shot, beat_table, continuity_output]
         dashboard_outputs = [dashboard_markdown, dashboard_table, dashboard_next]
         workflow_outputs = [workflow_map_image, workflow_map_table, workflow_map_status]
