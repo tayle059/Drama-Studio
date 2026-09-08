@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.31 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.32 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -463,6 +463,9 @@ The first code-separation slice is now implemented:
 - `presenters/create.py` owns the compact story-package card and preview
   markup without Gradio or persistence dependencies, keeping the guided Create
   review reusable as the desktop shell is extracted.
+- `presenters/characters.py` owns the cast/style approval card and normalized
+  identity/world board markup without Gradio or persistence dependencies; the
+  adapter resolves local thumbnails and voice samples before rendering.
 - The Home episode slate is also rendered in `presenters/home.py` from
   repository rows, keeping card layout out of the monolithic UI module.
 - The shared production stage order and completed-stage counting also live in

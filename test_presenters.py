@@ -1,5 +1,6 @@
 import unittest
 
+from presenters.characters import render_cast_style_card, render_character_board
 from presenters.create import render_story_package_card, render_story_package_preview
 from presenters.home import render_episode_cards, render_home
 
@@ -66,6 +67,51 @@ class CreatePresenterTests(unittest.TestCase):
 
     def test_story_preview_has_empty_guidance(self):
         self.assertIn('Build an episode plan', render_story_package_preview(None))
+
+
+class CharactersPresenterTests(unittest.TestCase):
+    def test_cast_style_card_reports_missing_setup_without_storage(self):
+        html = render_cast_style_card({
+            'ready': False,
+            'missing_references': ['<Mara>'],
+            'character_count': 1,
+            'reference_count': 0,
+            'voice_sample_count': 0,
+            'look_fields': 2,
+            'location_count': 1,
+            'prop_count': 2,
+        })
+        self.assertIn('NEEDS SETUP', html)
+        self.assertIn('&lt;Mara&gt;', html)
+        self.assertIn('1 character(s)', html)
+
+    def test_character_board_renders_normalized_cards_and_escapes_markup(self):
+        html = render_character_board({
+            'characters': [{
+                'id': 'mara',
+                'name': '<Mara>',
+                'thumbnail': 'data:image/png;base64,abc',
+                'reference_ready': True,
+                'description': 'Adult lead',
+                'voice_direction': 'Quiet & restrained',
+                'voice_state': 'Direction saved',
+                'active_shot_count': 2,
+                'scene_count': 1,
+                'locations': "Mara's kitchen",
+                'props': 'Unopened letter',
+            }],
+            'locations': [{'name': "Mara's kitchen", 'description': 'Galley', 'continuity_notes': 'Keep mug', 'reference_count': 1, 'use_count': 2}],
+            'props': [],
+            'location_count': 1,
+            'prop_count': 0,
+            'visual_language': [{'label': 'Tone', 'value': 'Grounded & intimate'}],
+        })
+        self.assertIn('CHARACTER BUILDER', html)
+        self.assertIn('&lt;Mara&gt;', html)
+        self.assertIn('DIRECTION SAVED', html)
+        self.assertIn('Mara&#x27;s kitchen', html)
+        self.assertIn('2 active shot(s)', html)
+        self.assertIn('Grounded &amp; intimate', html)
 
 
 if __name__ == '__main__':

@@ -37,6 +37,7 @@ from tts_runtime import QwenTTSRuntime
 from whisper_runtime import WhisperRuntime
 from model_setup import inspect_paths, model_reference
 from PIL import Image, ImageDraw, ImageOps
+from presenters.characters import render_cast_style_card, render_character_board
 from presenters.create import render_story_package_card, render_story_package_preview
 from presenters.home import render_episode_cards, render_home
 from repositories.episodes import EpisodeRepository
@@ -1071,41 +1072,15 @@ def cast_style_card_html(value):
     """Render the single cast-and-style approval checkpoint."""
     value = value or startup_episode_key()
     if not value:
-        return '<section class="story-package-card is-empty"><div><span>CAST &amp; STYLE</span><h3>Create an episode first</h3><p>Character identities, voices, and visual continuity will appear here.</p></div></section>'
+        return render_cast_style_card(None)
     _, episode = load(value)
     state = _cast_style_state(episode)
     approval, approved = _cast_style_approval(episode)
-    if approved:
-        state_class, label, detail = 'is-approved', 'APPROVED', 'The cast and style package matches your approval.'
-    elif approval.get('approved_at'):
-        state_class, label, detail = 'is-review', 'REVIEW CHANGES', 'The cast or style changed after approval. Review the current package.'
-    elif state['ready']:
-        state_class, label, detail = 'is-review', 'READY FOR APPROVAL', 'Review the identity cards and visual direction, then approve the production look.'
-    else:
-        missing = state['missing_references'] or state['missing_voice_direction']
-        missing_text = f' · Missing: {", ".join(missing[:2])}' if missing else ''
-        state_class, label, detail = 'is-empty', 'NEEDS SETUP', f'Add references, voice direction, and the visual look before approval{missing_text}.'
-    return (
-        f'<section class="story-package-card {state_class}">'
-        f'<div><span>CAST &amp; STYLE · {html.escape(label)}</span><h3>{html.escape(detail)}</h3>'
-        f'<p>{state["character_count"]} character(s) · {state["reference_count"]} reference(s) · '
-        f'{state["voice_sample_count"]} voice sample(s) · {state["look_fields"]}/4 look fields · '
-        f'{state["location_count"]} location(s) · {state["prop_count"]} prop(s)</p></div></section>'
-    )
+    return render_cast_style_card(state, approval=approval, approved=approved)
 
 
-def cast_style_workspace_html(value):
-    """Render the default Characters board as identity, voice, and continuity cards."""
-    value = value or startup_episode_key()
-    if not value:
-        return (
-            '<section class="cast-board cast-board-empty">'
-            '<div class="cast-board-kicker">CHARACTER BUILDER</div>'
-            '<h3>Create an episode to build the cast</h3>'
-            '<p>Character references, voices, locations, and props will stay together here.</p>'
-            '</section>'
-        )
-    project, episode = load(value)
+def _cast_style_workspace_model(project, episode):
+    """Resolve saved episode facts into the pure Characters presenter model."""
     characters = episode.get('characters', {}) if isinstance(episode.get('characters', {}), dict) else {}
     active_shots = [
         item for item in (episode.get('shots', []) or [])
@@ -1139,13 +1114,16 @@ def cast_style_workspace_html(value):
         record = records.get(key, {}) if isinstance(records, dict) else {}
         return str(record.get('name', key) if isinstance(record, dict) else key)
 
-    cards = []
-    for key, character in sorted(characters.items(), key=lambda item: str(item[1].get('name', item[0])).casefold() if isinstance(item[1], dict) else item[0]):
+    character_rows = []
+    for key, character in sorted(
+        characters.items(),
+        key=lambda item: str(item[1].get('name', item[0])).casefold() if isinstance(item[1], dict) else item[0],
+    ):
         if not isinstance(character, dict):
             continue
         name = str(character.get('name', key) or key).strip() or key
         refs = references_for(character)
-        thumb = _shot_strip_thumbnail(project, {'storyboard_path': str(refs[0])}) if refs else ''
+        thumbnail = _shot_strip_thumbnail(project, {'storyboard_path': str(refs[0])}) if refs else ''
         linked = [shot for shot in active_shots if str(key) in _character_ids(shot.get('character_ids'))]
         scene_names = list(dict.fromkeys(str(shot.get('scene', '') or 'Untitled scene') for shot in linked))
         location_names = list(dict.fromkeys(
@@ -1159,36 +1137,30 @@ def cast_style_workspace_html(value):
         voice_record = voices.get(key, {}) if isinstance(voices.get(key, {}), dict) else {}
         voice_path = str(character.get('voice_audio_path', '') or voice_record.get('path', '') or '').strip()
         voice_file = _episode_asset_path(project, voice_path) if voice_path else None
-        voice_state = 'Sample saved' if voice_file is not None and voice_file.is_file() else ('Direction saved' if str(character.get('voice_description', '') or '').strip() else 'Needs direction')
-        identity_state = 'Reference ready' if refs else 'Reference needed'
-        media = (
-            f'<img class="cast-card-portrait" src="{thumb}" alt="{html.escape(name)} reference" />'
-            if thumb else '<div class="cast-card-portrait cast-card-placeholder">No reference yet</div>'
+        voice_state = (
+            'Sample saved' if voice_file is not None and voice_file.is_file()
+            else ('Direction saved' if str(character.get('voice_description', '') or '').strip() else 'Needs direction')
         )
-        description = str(character.get('description', '') or '').strip() or 'Add appearance and wardrobe direction.'
-        voice_direction = str(character.get('voice_description', '') or '').strip() or 'Add voice and performance direction.'
-        location_text = ', '.join(location_names[:3]) if location_names else 'No linked locations yet'
-        prop_text = ', '.join(prop_names[:3]) if prop_names else 'No linked props yet'
-        cards.append(
-            '<article class="cast-card">'
-            f'<div class="cast-card-media">{media}</div>'
-            '<div class="cast-card-body">'
-            f'<div class="cast-card-title"><div><h4>{html.escape(name)}</h4><span>{html.escape(str(key))}</span></div>'
-            f'<b class="cast-card-badge {"is-ready" if refs else "is-missing"}">{html.escape(identity_state)}</b></div>'
-            f'<p class="cast-card-description">{html.escape(description[:300])}</p>'
-            f'<div class="cast-card-field"><span>VOICE · {html.escape(voice_state.upper())}</span><p>{html.escape(voice_direction[:220])}</p></div>'
-            f'<div class="cast-card-field"><span>CONTINUITY</span><p>{len(linked)} active shot(s) · {len(scene_names)} scene(s)</p>'
-            f'<small>Locations: {html.escape(location_text)}<br>Props: {html.escape(prop_text)}</small></div>'
-            '</div></article>'
-        )
-    if not cards:
-        cards_html = '<div class="cast-board-empty-inline">No characters saved yet. Build the story package or add a character below.</div>'
-    else:
-        cards_html = ''.join(cards)
+        character_rows.append({
+            'id': key,
+            'name': name,
+            'thumbnail': thumbnail,
+            'reference_ready': bool(refs),
+            'description': str(character.get('description', '') or '').strip(),
+            'voice_direction': str(character.get('voice_description', '') or '').strip(),
+            'voice_state': voice_state,
+            'active_shot_count': len(linked),
+            'scene_count': len(scene_names),
+            'locations': ', '.join(location_names[:3]) if location_names else 'No linked locations yet',
+            'props': ', '.join(prop_names[:3]) if prop_names else 'No linked props yet',
+        })
 
-    def world_cards(records, label):
-        result = []
-        for key, record in sorted(records.items(), key=lambda item: str(item[1].get('name', item[0])).casefold() if isinstance(item[1], dict) else item[0]):
+    def world_rows(records, label):
+        rows = []
+        for key, record in sorted(
+            records.items(),
+            key=lambda item: str(item[1].get('name', item[0])).casefold() if isinstance(item[1], dict) else item[0],
+        ):
             if not isinstance(record, dict):
                 continue
             use_count = sum(
@@ -1201,44 +1173,41 @@ def cast_style_workspace_html(value):
             refs = record.get('reference_images', []) or []
             if isinstance(refs, str):
                 refs = [refs]
-            desc = str(record.get('description', '') or '').strip() or 'No description saved.'
-            notes = str(record.get('continuity_notes', '') or '').strip() or 'No continuity note saved.'
-            result.append(
-                '<article class="world-card">'
-                f'<div class="world-card-label">{html.escape(label.upper())}</div>'
-                f'<h4>{html.escape(str(record.get("name", key)))}</h4>'
-                f'<p>{html.escape(desc[:180])}</p>'
-                f'<small>{len(refs)} reference(s) · used in {use_count} active shot(s)<br>{html.escape(notes[:180])}</small>'
-                '</article>'
-            )
-        return ''.join(result)
+            rows.append({
+                'name': str(record.get('name', key)),
+                'description': str(record.get('description', '') or '').strip(),
+                'continuity_notes': str(record.get('continuity_notes', '') or '').strip(),
+                'reference_count': len(refs),
+                'use_count': use_count,
+            })
+        return rows
 
-    world_html = world_cards(locations, 'Location') + world_cards(props, 'Prop')
-    if not world_html:
-        world_html = '<div class="cast-board-empty-inline">No locations or props saved yet. Add them in Advanced tools when the story needs recurring continuity.</div>'
     bible = episode.get('visual_bible', {}) if isinstance(episode.get('visual_bible', {}), dict) else {}
-    bible_fields = (
-        ('Tone', bible.get('tone', '')),
-        ('Palette', bible.get('palette', '')),
-        ('Camera', bible.get('camera_language', '')),
-        ('Rules', bible.get('continuity_rules', '')),
-    )
-    bible_html = ''.join(
-        f'<div class="look-field"><span>{html.escape(label.upper())}</span><p>{html.escape(str(text or "Not set")[:180])}</p></div>'
-        for label, text in bible_fields
-    )
-    return (
-        '<section class="cast-board">'
-        '<div class="cast-board-heading"><div><div class="cast-board-kicker">CHARACTER BUILDER</div>'
-        '<h3>Identity, voice, and continuity</h3><p>Review the pieces that must stay consistent before you approve the cast and style.</p></div>'
-        f'<span class="cast-board-count">{len(cards)} character(s) · {len(locations)} location(s) · {len(props)} prop(s)</span></div>'
-        f'<div class="cast-card-grid">{cards_html}</div>'
-        '<div class="cast-board-subheading"><div><span>WORLD CONTINUITY</span><h4>Places and story objects used by the cast</h4></div></div>'
-        f'<div class="world-card-grid">{world_html}</div>'
-        '<div class="cast-board-subheading"><div><span>VISUAL LANGUAGE</span><h4>Shared direction for every character and scene</h4></div></div>'
-        f'<div class="look-field-grid">{bible_html}</div>'
-        '</section>'
-    )
+    return {
+        'characters': character_rows,
+        'locations': world_rows(locations, 'Location'),
+        'props': world_rows(props, 'Prop'),
+        'location_count': len(locations),
+        'prop_count': len(props),
+        'visual_language': [
+            {'label': label, 'value': bible.get(key, '')}
+            for key, label in (
+                ('tone', 'Tone'),
+                ('palette', 'Palette'),
+                ('camera_language', 'Camera'),
+                ('continuity_rules', 'Rules'),
+            )
+        ],
+    }
+
+
+def cast_style_workspace_html(value):
+    """Render the default Characters board as identity, voice, and continuity cards."""
+    value = value or startup_episode_key()
+    if not value:
+        return render_character_board(None)
+    project, episode = load(value)
+    return render_character_board(_cast_style_workspace_model(project, episode))
 
 
 def approve_cast_style(value):
