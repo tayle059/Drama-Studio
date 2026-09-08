@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.22 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.23 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -467,6 +467,10 @@ The first code-separation slice is now implemented:
 - Keyboard interruption during a direct render now persists a retryable shot
   failure, marks the provider job failed, and releases the exclusive GPU slot;
   the normal recovery action remains available after reopening the app.
+- Wan2GP direct renders now set a writable Numba cache directory and use the
+  documented Transformers/tokenizers compatibility pair. The first fresh
+  establishing, dialogue, and reaction shots completed locally and are recorded
+  in the three-shot validation report.
 
 The next implementation order is:
 

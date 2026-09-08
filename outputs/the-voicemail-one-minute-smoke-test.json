@@ -32,41 +32,46 @@
     "resolution": "512x288",
     "fps": 24,
     "steps": 8,
-    "profile": 4,
+      "profile": 5,
     "attempts": [
       {
         "resolution": "768x448",
         "profile": 5,
         "elapsed_seconds_observed": 405,
-        "result": "stopped",
-        "detail": "Initial tokenizer incompatibility; compatibility fallback applied, then probe remained CPU-bound."
+        "result": "failed",
+        "detail": "Initial tokenizer incompatibility; the corrected runtime pin is recorded below."
       },
       {
         "resolution": "512x288",
         "profile": 5,
         "elapsed_seconds_observed": 257,
-        "result": "stopped",
-        "detail": "No output file after low-resolution fail-safe probe."
+        "result": "failed",
+        "detail": "No output file before the writable Numba cache fix."
       },
       {
         "resolution": "512x288",
         "profile": 4,
         "elapsed_seconds_observed": 311,
-        "result": "stopped",
-        "detail": "No output file after recommended low-VRAM profile probe."
+        "result": "failed",
+        "detail": "No output file before the Transformers/tokenizers compatibility fix."
       },
       {
         "resolution": "512x288",
-        "profile": 4,
-        "elapsed_seconds_observed": 900,
-        "result": "stopped",
-        "detail": "Corrected orchestration handoff released ComfyUI and unloaded LM Studio; Wan2GP still produced no GPU activity or MP4 during the clean probe."
+        "profile": 5,
+        "elapsed_seconds_observed": 226.93,
+        "result": "completed",
+        "detail": "Fresh establishing shot completed with verified native AAC audio."
       }
     ],
-    "rendered_shots": 0,
-    "playable_video": false,
-    "limitation": "Wan2GP starts under the installed CUDA runtime, but LTX-2.5 NVFP4 remained CPU-bound during the clean probe even after ComfyUI cache release; no MP4 was produced in the measured probes.",
-    "compatibility_patch": "C:/Users/tayle/Documents/Codex/LTX-Drama/models/ltx2/ltx_core/text_encoders/gemma/tokenizer.py",
+    "validation_shots": [
+      {"shot_id": "b01_establishing", "seed": 50011, "render_seconds": 226.93, "duration_seconds": 5.042, "resolution": "448x256", "has_audio": true},
+      {"shot_id": "b01_dialogue", "seed": 50012, "render_seconds": 199.82, "duration_seconds": 5.042, "resolution": "448x256", "has_audio": true, "dialogue": "The phone rang twice, then stopped."},
+      {"shot_id": "b01_reaction", "seed": 50013, "render_seconds": 202.34, "duration_seconds": 5.042, "resolution": "448x256", "has_audio": true}
+    ],
+    "rendered_shots": 3,
+    "playable_video": true,
+    "limitation": "Peak GPU and system memory were not sampled during the completed three-shot validation; full episode rendering remains queued and should be benchmarked after the first cut review.",
+    "compatibility_patch": "Runtime aligned to transformers==4.54.0 and tokenizers==0.21.4; Drama Studio sets NUMBA_CACHE_DIR to writable app data.",
     "handoff_fix_verified": true
   },
   "resume_state": {

@@ -26,6 +26,30 @@ def _gpu() -> dict[str, Any]:
     return {'ready': result.returncode == 0, 'detail': (result.stdout or result.stderr).strip()}
 
 
+def _runtime_versions() -> dict[str, Any]:
+    """Record the isolated Wan2GP Python and key package versions."""
+    root = Path(str(manifest().get('runtime_root', '') or '')).expanduser()
+    python = root / '.venv' / 'Scripts' / 'python.exe'
+    if not python.is_file():
+        return {'python': str(python), 'packages': {}, 'error': 'Runtime Python was not found.'}
+    probe = (
+        "import importlib.metadata as m, json, sys; "
+        "names=('torch','transformers','tokenizers','gradio','mmgp'); "
+        "print(json.dumps({'python':sys.version.split()[0], 'packages':{n:(m.version(n) if m.packages_distributions().get(n) else '') for n in names}}))"
+    )
+    try:
+        result = subprocess.run([str(python), '-c', probe], capture_output=True, text=True, timeout=15, check=False)
+        payload = json.loads((result.stdout or '').strip() or '{}') if result.returncode == 0 else {}
+        payload.setdefault('python', '')
+        payload.setdefault('packages', {})
+        payload['executable'] = str(python)
+        if result.returncode != 0:
+            payload['error'] = (result.stderr or 'Version probe failed.').strip()
+        return payload
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        return {'python': str(python), 'packages': {}, 'error': str(exc)}
+
+
 def write_model_setup_report(destination: str | Path | None = None) -> tuple[Path, Path]:
     target = Path(destination or (DATA_ROOT / 'outputs/model-setup-report.json')).expanduser().resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -61,6 +85,7 @@ def write_model_setup_report(destination: str | Path | None = None) -> tuple[Pat
         'generated_at': datetime.now(timezone.utc).isoformat(),
         'disk': {'free_bytes': free_bytes, 'free_gb': round(free_bytes / 1024**3, 2), 'preserve_gb': 25, 'reserve_ok': free_bytes >= reserve_bytes},
         'gpu': _gpu(),
+        'runtime': _runtime_versions(),
         'comfyui': health.get('providers', [{}])[1].get('endpoint', '') if len(health.get('providers', [])) > 1 else '',
         'models': rows,
         'providers': health.get('providers', []),
@@ -108,6 +133,7 @@ def write_model_setup_report(destination: str | Path | None = None) -> tuple[Pat
         f"Generated: {report['generated_at']}",
         f"Disk free: {report['disk']['free_gb']:.2f} GB (25 GB reserve: {'OK' if report['disk']['reserve_ok'] else 'BLOCKED'})",
         f"Provider readiness: {len(ready)}/{sum(1 for item in health.get('providers', []) if item.get('enabled'))} enabled providers ready",
+        f"Wan2GP runtime: Python {report['runtime'].get('python', '—')} · Transformers {report['runtime'].get('packages', {}).get('transformers', '—')} · tokenizers {report['runtime'].get('packages', {}).get('tokenizers', '—')} · torch {report['runtime'].get('packages', {}).get('torch', '—')}",
         '',
         '| Model | Local path | Files / provider | Provider state |',
         '| --- | --- | --- | --- |',

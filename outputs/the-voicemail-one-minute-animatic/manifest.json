@@ -1,13 +1,16 @@
 ﻿{
-    "kind":  "assembly_smoke_test",
+    "kind":  "ltx_three_shot_validation_cut",
     "title":  "The Voicemail",
-    "generated_at":  "2026-09-08T08:18:36.4260604Z",
-    "duration_seconds":  60.506,
+    "generated_at":  "2026-09-08T10:09:36.0023295Z",
+    "duration_seconds":  60.51,
     "width":  768,
     "height":  448,
     "fps":  24,
     "has_audio":  true,
     "source_videos":  [
+                          "episodes/the-voicemail-4a4a64/rendered/2026-09-08-04h58m52s_seed50011_Mara Adult woman in her thirties with brown hair.mp4",
+                          "episodes/the-voicemail-4a4a64/rendered/2026-09-08-05h03m34s_seed50012_Mara Adult woman in her thirties with brown hair.mp4",
+                          "episodes/the-voicemail-4a4a64/rendered/2026-09-08-05h07m04s_seed50013_Mara Adult woman in her thirties with brown hair.mp4",
                           "episodes/season-01-episode-01-pilot/rendered/2026-09-05-23h04m18s_seed42101_A grounded live-action television drama. Begin fro.mp4",
                           "episodes/season-01-episode-01-pilot/rendered/2026-09-05-23h07m24s_seed42102_A grounded live-action television drama. Begin fro.mp4",
                           "episodes/season-01-episode-01-pilot/rendered/2026-09-05-23h10m37s_seed42103_A grounded live-action television drama. Begin fro.mp4"
@@ -27,5 +30,5 @@
                               }
                           ],
     "final_video":  "outputs/the-voicemail-one-minute-animatic/the-voicemail-one-minute-animatic.mp4",
-    "note":  "Assembly-only smoke test from verified local pilot takes. It does not claim new LTX generation."
+    "note":  "First three segments are fresh LTX-2.5 Distilled NVFP4 shots at the saved 512x288 profile; the remaining nine segments use verified pilot takes to make a one-minute review cut. Native LTX audio is preserved for the fresh shots."
 }

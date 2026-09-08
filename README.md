@@ -1,4 +1,4 @@
-# Drama Studio 0.99.22
+# Drama Studio 0.99.23
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.22 continues the guided-workflow redesign. Home now shows one
+Version 0.99.23 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -47,6 +47,15 @@ stdout/stderr logs, so a long model load remains visible and recoverable after a
 closed session.
 If a direct render is interrupted from the console, the shot and orchestrator
 job are saved as retryable failures and the GPU slot is released cleanly.
+Wan2GP renders also route Numba's cache to the app data folder. This avoids a
+Windows permission stall in the protected `pymatting` cache and keeps the
+isolated runtime on the documented `transformers==4.54.0` and
+`tokenizers==0.21.4` compatibility pair.
+
+The first completed LTX validation is saved in
+`outputs/the-voicemail-ltx-validation/report.md`. It contains fresh
+establishing, dialogue, and reaction shots with one shared character reference,
+native audio, seeds, presets, and measured render times.
 
 Review now starts with a **Review by exception** queue. It lists only included
 shots with missing or failed renders, unresolved take decisions, or saved

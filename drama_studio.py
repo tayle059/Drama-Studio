@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
@@ -1332,6 +1333,19 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
     stderr_path = log_dir / f"{shot['order']:04d}-{shot['id']}.stderr.log"
     before = {p.resolve() for p in output_dir.glob("*.mp4")}
     env = os.environ.copy()
+    # Wan2GP imports ``rembg``/``pymatting`` before it parses the queue. On
+    # this Windows install the site-packages ``__pycache__`` folders are not
+    # writable, so Numba's cache probe can sit in tempfile creation for
+    # minutes. Keep that cache in the app's writable data area and make the
+    # location explicit for packaged and source launches alike.
+    numba_cache = DATA_ROOT / "cache" / "numba"
+    try:
+        numba_cache.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        # A read-only data location should not prevent a render from starting;
+        # the user temp directory is writable on supported Windows installs.
+        numba_cache = Path(os.environ.get("TEMP", tempfile.gettempdir())) / "Drama Studio" / "numba"
+        numba_cache.mkdir(parents=True, exist_ok=True)
     env.update(
         {
             "PYTHONUTF8": "1",
@@ -1341,6 +1355,7 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
             "PYTHONUNBUFFERED": "1",
             "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
             "MPLCONFIGDIR": str(PROJECT_ROOT / ".mplconfig"),
+            "NUMBA_CACHE_DIR": str(numba_cache),
         }
     )
     command = [
