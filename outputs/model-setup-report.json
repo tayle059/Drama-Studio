@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-09-08T10:16:53.575343+00:00",
+  "generated_at": "2026-09-08T19:23:22.199331+00:00",
   "disk": {
-    "free_bytes": 40141393920,
-    "free_gb": 37.38,
+    "free_bytes": 40233168896,
+    "free_gb": 37.47,
     "preserve_gb": 25,
     "reserve_ok": true
   },
   "gpu": {
     "ready": true,
-    "detail": "NVIDIA GeForce RTX 5060 Laptop GPU, 8151, 118, 610.47"
+    "detail": "NVIDIA GeForce RTX 5060 Laptop GPU, 8151, 6632, 610.47"
   },
   "runtime": {
     "python": "3.11.14",
@@ -45,9 +45,9 @@
         "detail": "LM Studio has the required model 'qwen3.5-9b-uncensored-hauhaucs-aggressive' available.",
         "endpoint": "http://127.0.0.1:1234",
         "loaded_models": [
+          "qwen3.5-9b-uncensored-hauhaucs-aggressive",
           "qwen/qwen3.8-27b",
           "minimax-h3",
-          "qwen3.5-9b-uncensored-hauhaucs-aggressive",
           "qwen_3.5_4b_base",
           "text-embedding-nomic-embed-text-v1.5"
         ]
@@ -69,7 +69,7 @@
       ],
       "installed": true,
       "managed_externally": false,
-      "size_bytes": 87785997596,
+      "size_bytes": 80993233230,
       "revision": "installed Wan2GP preset",
       "provider": "wan2gp",
       "health": {
@@ -103,9 +103,9 @@
         "runtime": "comfyui",
         "license": "OpenRAIL++",
         "enabled": true,
-        "ready": true,
-        "state": "ready",
-        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+        "ready": false,
+        "state": "offline",
+        "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
         "endpoint": "http://127.0.0.1:8188",
         "loaded_models": []
       }
@@ -130,9 +130,9 @@
         "runtime": "comfyui",
         "license": "OpenRAIL++",
         "enabled": true,
-        "ready": true,
-        "state": "ready",
-        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+        "ready": false,
+        "state": "offline",
+        "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
         "endpoint": "http://127.0.0.1:8188",
         "loaded_models": []
       }
@@ -156,9 +156,9 @@
         "runtime": "comfyui",
         "license": "OpenRAIL++",
         "enabled": true,
-        "ready": true,
-        "state": "ready",
-        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+        "ready": false,
+        "state": "offline",
+        "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
         "endpoint": "http://127.0.0.1:8188",
         "loaded_models": []
       }
@@ -183,9 +183,9 @@
         "runtime": "comfyui",
         "license": "OpenRAIL++",
         "enabled": true,
-        "ready": true,
-        "state": "ready",
-        "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+        "ready": false,
+        "state": "offline",
+        "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
         "endpoint": "http://127.0.0.1:8188",
         "loaded_models": []
       }
@@ -207,9 +207,9 @@
         "runtime": "python_service",
         "license": "Apache-2.0",
         "enabled": true,
-        "ready": false,
-        "state": "dependency-missing",
-        "detail": "Model files are present, but Python package 'qwen_tts' is not installed.",
+        "ready": true,
+        "state": "ready",
+        "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base.",
         "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base",
         "loaded_models": []
       }
@@ -231,9 +231,9 @@
         "runtime": "python_service",
         "license": "Apache-2.0",
         "enabled": true,
-        "ready": false,
-        "state": "dependency-missing",
-        "detail": "Model files are present, but Python package 'qwen_tts' is not installed.",
+        "ready": true,
+        "state": "ready",
+        "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign.",
         "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign",
         "loaded_models": []
       }
@@ -255,9 +255,9 @@
         "runtime": "python_service",
         "license": "MIT",
         "enabled": true,
-        "ready": false,
-        "state": "dependency-missing",
-        "detail": "Model files are present, but Python package 'transformers' is not installed.",
+        "ready": true,
+        "state": "ready",
+        "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo.",
         "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo",
         "loaded_models": []
       }
@@ -284,9 +284,9 @@
         "detail": "LM Studio has the required model 'qwen/qwen3.8-27b' available.",
         "endpoint": "http://127.0.0.1:1234",
         "loaded_models": [
+          "qwen3.5-9b-uncensored-hauhaucs-aggressive",
           "qwen/qwen3.8-27b",
           "minimax-h3",
-          "qwen3.5-9b-uncensored-hauhaucs-aggressive",
           "qwen_3.5_4b_base",
           "text-embedding-nomic-embed-text-v1.5"
         ]
@@ -306,9 +306,9 @@
       "detail": "LM Studio has the required model 'qwen3.5-9b-uncensored-hauhaucs-aggressive' available.",
       "endpoint": "http://127.0.0.1:1234",
       "loaded_models": [
+        "qwen3.5-9b-uncensored-hauhaucs-aggressive",
         "qwen/qwen3.8-27b",
         "minimax-h3",
-        "qwen3.5-9b-uncensored-hauhaucs-aggressive",
         "qwen_3.5_4b_base",
         "text-embedding-nomic-embed-text-v1.5"
       ]
@@ -320,9 +320,9 @@
       "runtime": "comfyui",
       "license": "OpenRAIL++",
       "enabled": true,
-      "ready": true,
-      "state": "ready",
-      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+      "ready": false,
+      "state": "offline",
+      "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
       "endpoint": "http://127.0.0.1:8188",
       "loaded_models": []
     },
@@ -333,9 +333,9 @@
       "runtime": "comfyui",
       "license": "OpenRAIL++",
       "enabled": true,
-      "ready": true,
-      "state": "ready",
-      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+      "ready": false,
+      "state": "offline",
+      "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
       "endpoint": "http://127.0.0.1:8188",
       "loaded_models": []
     },
@@ -346,9 +346,9 @@
       "runtime": "comfyui",
       "license": "OpenRAIL++",
       "enabled": true,
-      "ready": true,
-      "state": "ready",
-      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+      "ready": false,
+      "state": "offline",
+      "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
       "endpoint": "http://127.0.0.1:8188",
       "loaded_models": []
     },
@@ -359,9 +359,9 @@
       "runtime": "comfyui",
       "license": "OpenRAIL++",
       "enabled": true,
-      "ready": true,
-      "state": "ready",
-      "detail": "ComfyUI is reachable at http://127.0.0.1:8188.",
+      "ready": false,
+      "state": "offline",
+      "detail": "ComfyUI is not reachable at http://127.0.0.1:8188: timed out",
       "endpoint": "http://127.0.0.1:8188",
       "loaded_models": []
     },
@@ -385,9 +385,9 @@
       "runtime": "python_service",
       "license": "Apache-2.0",
       "enabled": true,
-      "ready": false,
-      "state": "dependency-missing",
-      "detail": "Model files are present, but Python package 'qwen_tts' is not installed.",
+      "ready": true,
+      "state": "ready",
+      "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base.",
       "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-0.6b-base",
       "loaded_models": []
     },
@@ -398,9 +398,9 @@
       "runtime": "python_service",
       "license": "Apache-2.0",
       "enabled": true,
-      "ready": false,
-      "state": "dependency-missing",
-      "detail": "Model files are present, but Python package 'qwen_tts' is not installed.",
+      "ready": true,
+      "state": "ready",
+      "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign.",
       "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\qwen3-tts-1.7b-voicedesign",
       "loaded_models": []
     },
@@ -411,9 +411,9 @@
       "runtime": "python_service",
       "license": "MIT",
       "enabled": true,
-      "ready": false,
-      "state": "dependency-missing",
-      "detail": "Model files are present, but Python package 'transformers' is not installed.",
+      "ready": true,
+      "state": "ready",
+      "detail": "Local model files and adapter are ready at C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo.",
       "endpoint": "C:\\Users\\tayle\\Documents\\Codex\\LTX-Drama\\models\\whisper-large-v3-turbo",
       "loaded_models": []
     },
@@ -429,9 +429,9 @@
       "detail": "LM Studio has the required model 'qwen/qwen3.8-27b' available.",
       "endpoint": "http://127.0.0.1:1234",
       "loaded_models": [
+        "qwen3.5-9b-uncensored-hauhaucs-aggressive",
         "qwen/qwen3.8-27b",
         "minimax-h3",
-        "qwen3.5-9b-uncensored-hauhaucs-aggressive",
         "qwen_3.5_4b_base",
         "text-embedding-nomic-embed-text-v1.5"
       ]

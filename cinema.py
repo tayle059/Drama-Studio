@@ -3887,6 +3887,11 @@ def _request_lmstudio_text(endpoint, instruction, user, max_tokens=1200, model='
         ],
         'temperature': 0.7,
         'max_tokens': max_tokens,
+        # LM Studio's Qwen builds may ignore the template hint unless the
+        # OpenAI-compatible reasoning control is present as well. Without
+        # this field a short JSON task can spend its whole budget in hidden
+        # reasoning and return an empty ``content`` value.
+        'reasoning_effort': 'none',
         'chat_template_kwargs': {'enable_thinking': False},
     }
     model_text = str(model or '').strip()
@@ -3938,6 +3943,7 @@ def _request_lmstudio_vision(endpoint, instruction, user, image_path, max_tokens
         # Qwen3's hidden reasoning can consume the whole interactive budget
         # before it emits the JSON editorial answer. LM Studio accepts this
         # OpenAI-compatible template hint and still returns the answer text.
+        'reasoning_effort': 'none',
         'chat_template_kwargs': {'enable_thinking': False},
     }
     model_text = str(model or '').strip()
@@ -4020,22 +4026,42 @@ def _orchestrated_lmstudio_vision(value, endpoint, instruction, user, image_path
 
 def _request_lmstudio_plan(endpoint, title, premise, target_minutes, model='', project_value=None):
     instruction = (
-        'You are a television drama story editor. Return only valid JSON with exactly 12 beats in this shape: '
+        'You are a television drama story editor. Return only valid JSON. The beats array MUST contain exactly '
+        '12 objects; count them before answering and include objects 1 through 12. Use exactly this shape: '
         '{"beats":[{"title":"short beat title","summary":"specific playable dramatic action in 2-3 sentences",'
         '"planned_minutes":4.0}]}. Use adult fictional characters, grounded cause and effect, and a clear escalation. '
         'Do not include markdown, commentary, or extra keys.'
     )
     user = f'Episode title: {title}\nPremise: {premise}\nTarget length: {target_minutes:g} minutes.'
-    if project_value:
-        plan, _ = _orchestrated_lmstudio_json(
-            project_value, endpoint, instruction, user, max_tokens=2400, model=model,
-            operation='story_plan', replay={'handler': 'story_plan', 'premise': premise, 'target_minutes': float(target_minutes)},
-        )
-    else:
-        plan, _ = _request_lmstudio_json(endpoint, instruction, user, max_tokens=2400, model=model)
-    beats = plan.get('beats') if isinstance(plan, dict) else None
+    plan = None
+    beats = None
+    # Qwen can occasionally stop after eleven objects even with a structured
+    # response instruction. Retry once with a larger budget and an explicit
+    # completion warning before surfacing a failure to the guided workflow.
+    attempts = [
+        (instruction, 4000),
+        (instruction + ' This is a retry after an incomplete answer. Do not stop early: the final JSON must contain a twelfth beat object before the closing bracket.', 6000),
+    ]
+    for attempt_instruction, max_tokens in attempts:
+        try:
+            if project_value:
+                plan, _ = _orchestrated_lmstudio_json(
+                    project_value, endpoint, attempt_instruction, user, max_tokens=max_tokens, model=model,
+                    operation='story_plan', replay={'handler': 'story_plan', 'premise': premise, 'target_minutes': float(target_minutes)},
+                )
+            else:
+                plan, _ = _request_lmstudio_json(endpoint, attempt_instruction, user, max_tokens=max_tokens, model=model)
+        except ValueError as exc:
+            last_error = exc
+            continue
+        beats = plan.get('beats') if isinstance(plan, dict) else None
+        if isinstance(beats, list) and len(beats) == 12:
+            break
     if not isinstance(beats, list) or len(beats) != 12:
-        raise ValueError('LM Studio must return exactly 12 story beats.')
+        count = len(beats) if isinstance(beats, list) else 0
+        if 'last_error' in locals() and not isinstance(beats, list):
+            raise last_error
+        raise ValueError(f'LM Studio must return exactly 12 story beats (received {count}).')
     normalized = []
     for index, beat in enumerate(beats, start=1):
         if not isinstance(beat, dict):
@@ -4043,7 +4069,10 @@ def _request_lmstudio_plan(endpoint, title, premise, target_minutes, model='', p
         title_text = str(beat.get('title', '')).strip()
         summary_text = str(beat.get('summary', '')).strip()
         try:
-            minutes = float(beat.get('planned_minutes', 0))
+            # Small local models occasionally transpose the key name while
+            # still returning a complete beat. Accept that harmless alias so
+            # one malformed field does not discard an otherwise usable plan.
+            minutes = float(beat.get('planned_minutes', beat.get('plained_minutes', 0)))
         except (TypeError, ValueError):
             minutes = 0
         if not title_text or not summary_text or not 0.25 <= minutes <= 30:
@@ -4305,8 +4334,14 @@ def expand_screenplay_from_plan_with_ai(value, endpoint='', model=''):
         cleaned = cleaned.split('\n', 1)[1] if '\n' in cleaned else cleaned
         cleaned = cleaned.rsplit('```', 1)[0].strip()
     scenes = core.parse_screenplay(cleaned)
-    if len(scenes) < len(plan):
-        raise ValueError(f'LM Studio returned {len(scenes)} screenplay scene(s); the expanded draft needs at least {len(plan)}.')
+    target_minutes = float(metadata.get('target_minutes', 60) or 60)
+    # A one-to-one beat/scene expansion is useful for full episodes, but a
+    # one-minute pilot is intentionally compact. Require a small, filmable
+    # scene set for short targets and keep the twelve-scene expectation for
+    # normal episodic plans.
+    required_scenes = len(plan) if target_minutes >= 10 else max(3, min(len(plan), int(round(target_minutes * 4))))
+    if len(scenes) < required_scenes:
+        raise ValueError(f'LM Studio returned {len(scenes)} screenplay scene(s); the expanded draft needs at least {required_scenes} for a {target_minutes:g}-minute target.')
     return (
         f'Local AI expanded {len(scenes)} screenplay scene(s) from the saved plan. Review the draft, then press Save & parse screenplay.',
         cleaned,
@@ -4370,10 +4405,15 @@ def draft_scene_coverage_with_ai(value, scene_id, endpoint='', model=''):
         action = str(proposal.get('action', '')).strip()
         dialogue = str(proposal.get('dialogue', '') or '').strip()
         camera = str(proposal.get('camera', '') or '').strip()
-        continuity = str(proposal.get('continuity_notes', '') or '').strip()
+        continuity = str(proposal.get('continuity_notes', proposal.get('continuity', '')) or '').strip()
         speaker_name = str(proposal.get('speaker', '') or '').strip().casefold()
         speaker_id = character_name_map.get(speaker_name, default_speaker if dialogue else '')
-        if shot_type not in allowed_types or not action or not continuity:
+        # Short local models sometimes omit continuity notes on a single
+        # otherwise valid proposal. Preserve the shot and attach a concise
+        # production-safe default so a whole scene is not discarded.
+        if not continuity:
+            continuity = 'Maintain wardrobe, prop, eyeline, location, and emotional-state continuity from the preceding shot.'
+        if shot_type not in allowed_types or not action:
             raise ValueError(f'AI coverage shot {index:02d} needs a valid type, action, and continuity notes.')
         template = allowed_types[shot_type]
         prompt = f'Grounded live-action drama. {camera + ". " if camera else ""}{action}'
@@ -4952,6 +4992,86 @@ def draft_story_plan_with_ai(value, premise, target_minutes, endpoint, model='')
             core.story_plan_markdown(ep), queue_rows(value), plan_rows(value))
 
 
+def _fit_short_target_cut(value, target_minutes):
+    """Keep a short pilot's default cut close to its requested runtime.
+
+    Coverage is intentionally generous so a creator can choose alternate
+    takes. For targets under ten minutes, the guided path includes the first
+    shot from each scene and fills the remaining five-second slots until the
+    requested duration is reached. Extra coverage stays available for later
+    editing but is excluded from the first cut.
+    """
+    try:
+        target = float(target_minutes)
+    except (TypeError, ValueError):
+        return ''
+    if target >= 10:
+        return ''
+    path, episode = load(value)
+    active = [
+        shot for shot in sorted(episode.get('shots', []), key=lambda item: (item.get('order', 0), item.get('id', '')))
+        if isinstance(shot, dict) and not shot.get('archived', False)
+    ]
+    if not active:
+        return ''
+    fps = float(episode.get('workflow', {}).get('fps', 24) or 24)
+    average_seconds = sum(float(shot.get('frames', 0) or 0) / fps for shot in active) / len(active)
+    average_seconds = max(0.25, average_seconds)
+    desired = max(1, int(round((target * 60) / average_seconds)))
+    if len(active) <= desired:
+        return ''
+    selected = []
+    scene_groups = {}
+    for shot in active:
+        scene_id = str(shot.get('script_scene_id', '') or shot.get('scene', '') or '')
+        if scene_id:
+            scene_groups.setdefault(scene_id, []).append(shot)
+
+    # Preserve story geography by taking one shot from each screenplay scene,
+    # while using the most useful coverage for a short cut. The first scene
+    # keeps an establishing view; dialogue and reaction shots carry the middle
+    # of the story; the final scene can land on a reaction or transition.
+    scene_items = list(scene_groups.items())
+    shot_type_scores = {
+        'dialogue': 100,
+        'reaction': 78,
+        'action': 72,
+        'close_up': 68,
+        'medium': 62,
+        'insert': 48,
+        'establishing': 24,
+        'transition': 18,
+    }
+    for scene_index, (_, candidates) in enumerate(scene_items):
+        def scene_score(shot):
+            shot_type = str(shot.get('shot_type', '') or '').strip().casefold()
+            score = shot_type_scores.get(shot_type, 40)
+            if str(shot.get('dialogue', '') or '').strip():
+                score += 24
+            if scene_index == 0 and shot_type == 'establishing':
+                score += 80
+            if scene_index == len(scene_items) - 1 and shot_type in {'reaction', 'transition'}:
+                score += 14
+            return score
+
+        selected.append(max(candidates, key=lambda shot: (scene_score(shot), -int(shot.get('order', 0) or 0))))
+        if len(selected) >= desired:
+            break
+    for shot in active:
+        if len(selected) >= desired:
+            break
+        if shot not in selected:
+            selected.append(shot)
+    selected_ids = {str(shot.get('id', '')) for shot in selected}
+    for shot in active:
+        shot['include_in_cut'] = str(shot.get('id', '')) in selected_ids
+        if not shot['include_in_cut']:
+            shot['short_target_excluded'] = True
+    core.save_episode(path, episode)
+    included_seconds = sum(float(shot.get('frames', 0) or 0) / fps for shot in selected)
+    return f'Short target fitted · {len(selected)} shots in the first cut ({included_seconds:.1f}s planned); alternate coverage remains available.'
+
+
 def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, model='', coverage_label='Scaffold · 3 shots per beat', ai_coverage=False):
     """Build a reviewable episode blueprint from one premise using local AI.
 
@@ -5118,6 +5238,7 @@ def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, mo
             mark('shots', 'Creating the editable shot plan.')
             _, queue = draft_script_queue(value, coverage_label)
             completed.append('shots')
+        short_target_note = _fit_short_target_cut(value, target_minutes)
         core.update_batch_run(
             value,
             run_id,
@@ -5154,7 +5275,7 @@ def build_episode_blueprint_with_ai(value, premise, target_minutes, endpoint, mo
     return (
         f'Story package ready · {beat_count} beats, {len(scenes)} screenplay scenes, {cast_count} cast member(s), '
         f'and {active_shot_count} active reviewable shots. {cast_status} {look_status} '
-        f'{coverage_note}{archived_note}Review and approve the package before generating character references, voices, storyboards, or video.',
+        f'{coverage_note}{archived_note}{short_target_note} Review and approve the package before generating character references, voices, storyboards, or video.',
         core.story_plan_markdown(episode),
         screenplay,
         screenplay_scene_rows(scenes),

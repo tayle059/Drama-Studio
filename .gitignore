@@ -17,3 +17,7 @@ dist/Drama Studio/
 
 # The packaged ZIP is the portable release artifact; track it with Git LFS.
 dist/*.zip filter=lfs diff=lfs merge=lfs -text
+
+# Local validation media is kept beside the benchmark but is too large for the
+# source repository; the episode record and report remain versioned.
+outputs/the-last-train-one-minute-pilot/*.mp4

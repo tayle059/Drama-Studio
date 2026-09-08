@@ -1,0 +1,181 @@
+{
+  "report_version": 1,
+  "created_at": "2026-09-08T19:21:47+00:00",
+  "episode_key": "the-last-train-06174e",
+  "title": "The Last Train",
+  "premise": "A night-shift train conductor finds a lost child's paper star on the last train and must decide whether to break the rules to reunite it with its owner before dawn.",
+  "target_minutes": 1.0,
+  "story_beats": 12,
+  "screenplay_scenes": 0,
+  "active_shots": 68,
+  "included_shots": 12,
+  "rendered_included_shots": 12,
+  "settings": {
+    "model_type": "ltx2_25_22B_distilled_nvfp4",
+    "profile": 5,
+    "attention": "sdpa",
+    "resolution": "768x448",
+    "fps": 24,
+    "steps": 8,
+    "guidance_scale": 1.0,
+    "audio_guidance_scale": 1.0,
+    "audio_generation": "ltx2_5_native",
+    "one_generation_at_a_time": true
+  },
+  "production": {
+    "rendered_at_source_resolution": true,
+    "dialogue_generation": false,
+    "storyboards": false,
+    "visual_review": false,
+    "native_audio_verified_shots": 12
+  },
+  "performance": {
+    "total_render_seconds": 2993.34,
+    "average_render_seconds": 249.44,
+    "min_render_seconds": 237.41,
+    "max_render_seconds": 319.85,
+    "peak_gpu_memory_mib": 5088,
+    "gpu_memory_total_mib": 8151,
+    "peak_system_memory_used_mib": 32042,
+    "system_memory_total_mib": 32060
+  },
+  "delivery": {
+    "path": "episodes/the-last-train-06174e/edit/the-last-train-youtube-1080p.mp4",
+    "copied_output": "outputs/the-last-train-one-minute-pilot/the-last-train-youtube-1080p.mp4",
+    "duration_seconds": 60.504,
+    "profile": "YouTube landscape Â· 1080p",
+    "subtitle_mode": "Attach subtitle track",
+    "manifest": "episodes/the-last-train-06174e/exports/delivery-manifest.json",
+    "delivery_package": "exports/the-last-train-delivery-20260908-142050.zip",
+    "video_size_bytes": 69695234,
+    "video_sha256": "234ff3076aa15a92d44657bbcc01904052b69b153e761dbca584718654da9cf7"
+  },
+  "shots": [
+    {
+      "id": "scene_001_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 319.85,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_002_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 248.2,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_003_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 248.31,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_004_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 240.04,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_005_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 240.54,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_006_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 241.91,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_007_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 237.41,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_008_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 244.39,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_009_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 244.93,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_010_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 237.98,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_011_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 246.1,
+      "peak_gpu_memory_mib": 5088
+    },
+    {
+      "id": "scene_012_ai_01_establishing",
+      "scene": null,
+      "duration_seconds": 5.042,
+      "width": 768,
+      "height": 448,
+      "has_audio": true,
+      "render_seconds": 243.68,
+      "peak_gpu_memory_mib": 5088
+    }
+  ],
+  "limitations": [
+    "The selected first-cut shots are establishing/ambient coverage; no spoken dialogue or lip-sync was included in this pass.",
+    "Optional Qwen TTS was intentionally skipped in this pilot to isolate the native LTX audio path; the refreshed model report now marks both Qwen TTS providers ready.",
+    "All five characters currently point to one shared pilot reference image; use distinct references for production.",
+    "Per-shot process isolation reloads the 22B model, making this validation run approximately 53 minutes."
+  ]
+}
