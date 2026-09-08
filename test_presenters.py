@@ -7,6 +7,7 @@ from presenters.home import render_episode_cards, render_home
 from presenters.job import render_job_bar
 from presenters.review import render_review_issue_queue
 from presenters.shot_strip import render_shot_strip
+from presenters.workflow import render_workflow_canvas
 
 
 class HomePresenterTests(unittest.TestCase):
@@ -190,6 +191,22 @@ class ShotStripPresenterTests(unittest.TestCase):
     def test_shot_strip_empty_states_are_guiding(self):
         self.assertIn('Choose an episode', render_shot_strip([], empty_message='Choose an episode to view its shot strip.'))
         self.assertIn('No active shots', render_shot_strip([]))
+
+
+class WorkflowPresenterTests(unittest.TestCase):
+    def test_workflow_canvas_escapes_rows_and_status(self):
+        html = render_workflow_canvas([
+            ['Plan', 'Ready', '<scene>', 'Save & review'],
+            ['Render', 'Needs work', '2 shots', 'Render them'],
+        ], status='Status & details')
+        self.assertIn('Production graph', html)
+        self.assertIn('&lt;scene&gt;', html)
+        self.assertIn('Save &amp; review', html)
+        self.assertIn('Status &amp; details', html)
+        self.assertIn('<svg', html)
+
+    def test_workflow_canvas_empty_guidance(self):
+        self.assertIn('Choose or create an episode', render_workflow_canvas([]))
 
 
 if __name__ == '__main__':

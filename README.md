@@ -1,4 +1,4 @@
-# Drama Studio 0.99.36
+# Drama Studio 0.99.37
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.36 continues the guided-workflow redesign. Home now shows one
+Version 0.99.37 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -53,6 +53,9 @@ workspace receives the same working, warning, or idle presentation.
 Review's visual shot strip is rendered by `presenters/shot_strip.py`; local
 thumbnail resolution stays in the adapter while the reusable presenter formats
 selection, render state, dialogue, and cut metadata.
+The production workflow graph is rendered by `presenters/workflow.py`; the
+adapter supplies dependency-aware stage rows and status while the reusable
+presenter owns the escaped SVG markup.
 
 Create's optional technical controls are organized by **Advanced focus**:
 Story & screenplay, Coverage & direction, World continuity, or Production &

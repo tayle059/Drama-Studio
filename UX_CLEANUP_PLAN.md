@@ -343,7 +343,7 @@ without instructions from the developer.
 
 ## Current implementation status
 
-Phase 1 is implemented in version 0.99.12. Version 0.99.36 continues Phase 2:
+Phase 1 is implemented in version 0.99.12. Version 0.99.37 continues Phase 2:
 
 - Home presents one next action and a five-stage creative progress rail.
 - Recent work uses episode cards instead of a dense data table.
@@ -478,6 +478,9 @@ The first code-separation slice is now implemented:
 - `presenters/shot_strip.py` owns the visual shot-strip card markup without
   Gradio or persistence dependencies; the adapter supplies normalized shots
   and resolved thumbnail data.
+- `presenters/workflow.py` owns the production graph SVG without Gradio or
+  persistence dependencies; the adapter supplies dependency-aware stage rows
+  and the current status text.
 - The Home episode slate is also rendered in `presenters/home.py` from
   repository rows, keeping card layout out of the monolithic UI module.
 - The shared production stage order and completed-stage counting also live in
