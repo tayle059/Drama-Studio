@@ -3372,6 +3372,18 @@ def export_project_bundle(value):
     return str(archive_path), f'Project backup exported · {size_mb:.1f} MB. Keep this ZIP with the episode title and date.'
 
 
+def latest_backup_state(value):
+    """Hydrate the most recent automatic or manual project backup."""
+    if not value:
+        return None, 'No project backup yet. Export the episode to create one.'
+    project, _ = load(value)
+    backups = sorted((project / 'edit' / 'backups').glob('*.zip'), key=lambda item: item.stat().st_mtime, reverse=True)
+    if not backups:
+        return None, 'No project backup yet. Export the episode to create one.'
+    latest = backups[0]
+    return str(latest), f'Project backup ready · {latest.stat().st_size / (1024 * 1024):.1f} MB.'
+
+
 def revision_choices(value, current=None):
     """Hydrate the recoverable episode-revision picker."""
     if not value:
@@ -8515,8 +8527,14 @@ def export(value, export_profile='YouTube landscape · 1080p', subtitle_mode=cor
     if subtitle_mode in (core.EXPORT_SUBTITLE_MODES[0], 'Burn in subtitles'):
         core.write_srt(path)
     video, exports = core.assemble_episode(path, export_profile, subtitle_mode)
+    # A finished delivery is self-contained. Keep the existing helper
+    # implementations as the owners of their archive formats, but run them as
+    # part of the one visible export action so the user does not have to know
+    # which handoff files need a second click.
+    export_project_bundle(value)
+    export_delivery_package(value)
     size = exports.get('output_size', 'source')
-    return str(video), str(video), f'Episode exported as {export_profile} ({size}) with {subtitle_mode.lower()}.'
+    return str(video), str(video), f'Episode exported as {export_profile} ({size}) with {subtitle_mode.lower()}. Backup and delivery package are ready.'
 
 
 def export_delivery_card_html(value):
@@ -8557,7 +8575,7 @@ def export_delivery_card_html(value):
     return (
         '<section class="story-package-card is-review"><div><span>DELIVERY · READY</span>'
         '<h3>Export the approved episode</h3>'
-        f'<p>{html.escape(profile)} · {html.escape(subtitles)} · Preflight passed. Select Export episode to create the video and handoff files.</p>'
+        f'<p>{html.escape(profile)} · {html.escape(subtitles)} · Preflight passed. Select Export episode to create the video, subtitles, backup, and handoff package.</p>'
         '</div></section>'
     )
 
@@ -9610,6 +9628,7 @@ def build_ui():
         app.load(lambda: delivery_manifest_state(startup_episode_key()), outputs=[manifest_file, manifest_status])
         app.load(lambda: edit_list_state(startup_episode_key()), outputs=[edit_list_file, edit_list_status])
         app.load(lambda: delivery_package_state(startup_episode_key()), outputs=[delivery_package_file, delivery_package_status])
+        app.load(lambda: latest_backup_state(startup_episode_key()), outputs=[backup_file, backup_status])
         app.load(lambda: revision_choices(startup_episode_key()), outputs=revision_selector)
         app.load(lambda: load_visual_bible(startup_episode_key()), outputs=[bible_tone, bible_palette, bible_camera, bible_continuity])
         app.load(lambda: continuity_asset_rows(startup_episode_key()), outputs=[continuity_table, continuity_status])
@@ -9676,9 +9695,11 @@ def build_ui():
         project.change(delivery_manifest_state, project, [manifest_file, manifest_status])
         project.change(edit_list_state, project, [edit_list_file, edit_list_status])
         project.change(delivery_package_state, project, [delivery_package_file, delivery_package_status])
+        project.change(latest_backup_state, project, [backup_file, backup_status])
         project.change(revision_choices, project, revision_selector)
         project.select(board, project, board_outputs).then(episode_status, project, status).then(load_workflow, project, [render_resolution, render_profile, render_steps]).then(load_export_settings, project, [export_profile, export_subtitles]).then(saved_preset_choices, project, saved_preset).then(lambda: (None, None), outputs=[final, download]).then(load_script, project, [screenplay_text, screenplay_scene_table]).then(build_cut_timeline, project, [timeline, timeline_status]).then(cut_timeline_table_state, project, timeline_table_outputs).then(scene_filter_options, [project, scene_filter], scene_filter).then(scene_filter_options, [project, batch_scene], batch_scene).then(scene_filter_options, [project, production_scene], production_scene).then(refresh_shot_browser, [project, shot_search, shot_filter, selected, scene_filter], shot_browser_outputs).then(dialogue_audio_state, [project, selected], dialogue_audio_outputs).then(load_shot_sound_effect, [project, selected], sound_effect_outputs).then(transcript_state, [project, selected], transcript_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(review_issue_queue_html, project, review_issue_queue).then(export_delivery_card_html, project, export_delivery_card).then(batch_history, project, [batch_history_table, batch_history_status]).then(visual_review_state, [project, selected, takes], [visual_review_status, visual_review_output]).then(dashboard, project, dashboard_outputs).then(episode_library, project, library_outputs).then(benchmark_snapshot, project, benchmark_outputs).then(provider_benchmark_snapshot, project, provider_benchmark_outputs)
         project.select(edit_list_state, project, [edit_list_file, edit_list_status])
+        project.select(latest_backup_state, project, [backup_file, backup_status])
         project.select(cast_ai_state, project, [cast_ai_table, cast_ai_status])
         project.select(visual_review_preflight, [project, visual_review_scope, lmstudio_endpoint, lmstudio_model], [visual_review_batch_table, visual_review_batch_status])
         project.select(ai_cut_plan_state, project, [ai_cut_table, ai_cut_status, ai_cut_summary])
@@ -9968,7 +9989,7 @@ def build_ui():
             queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status]
         ).then(export_preflight, project, [export_preflight_table, export_preflight_status]
         ).then(dashboard, project, dashboard_outputs)
-        assemble.click(guard(export), [project, export_profile, export_subtitles], [final, download, status]).then(delivery_manifest_state, project, [manifest_file, manifest_status]).then(edit_list_state, project, [edit_list_file, edit_list_status]).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(export_delivery_card_html, project, export_delivery_card).then(review_issue_queue_html, project, review_issue_queue).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
+        assemble.click(guard(export), [project, export_profile, export_subtitles], [final, download, status]).then(delivery_manifest_state, project, [manifest_file, manifest_status]).then(edit_list_state, project, [edit_list_file, edit_list_status]).then(delivery_package_state, project, [delivery_package_file, delivery_package_status]).then(latest_backup_state, project, [backup_file, backup_status]).then(export_preflight, project, [export_preflight_table, export_preflight_status]).then(export_delivery_card_html, project, export_delivery_card).then(review_issue_queue_html, project, review_issue_queue).then(cut_approval_status_text, project, cut_approval_status).then(home_view, project, home_outputs)
         delivery_package_button.click(guard(export_delivery_package), project, [delivery_package_file, delivery_package_status])
         production_stop_button.click(request_batch_cancel, outputs=production_status)
         production_pause_button.click(request_batch_pause, outputs=production_status)

@@ -960,6 +960,24 @@ class CinemaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Render every shot'):
             app.export('test')
 
+    def test_export_action_creates_backup_and_delivery_package(self):
+        app.core.add_shot(self.project, 'first', 'Kitchen', 'reaction', 'Wait.')
+        path, episode = app.load('test')
+        source = path / 'rendered' / 'first.mp4'
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(b'video')
+        episode['shots'][0].update(status='rendered', output_path='rendered/first.mp4')
+        app.core.save_episode(path, episode)
+        final = path / 'exports' / 'first-final.mp4'
+        with patch.object(app.core, 'assemble_episode', return_value=(final, {'output_size': 'source'})), \
+             patch.object(app, 'export_project_bundle', return_value=('backup.zip', 'backup ready')) as backup, \
+             patch.object(app, 'export_delivery_package', return_value=('delivery.zip', 'delivery ready')) as delivery:
+            result = app.export('test')
+        self.assertEqual(result[0], str(final))
+        backup.assert_called_once_with('test')
+        delivery.assert_called_once_with('test')
+        self.assertIn('Backup and delivery package are ready', result[2])
+
     def test_reorder_and_duplicate_preserve_original_media(self):
         for key in ('first', 'second', 'third'):
             app.core.add_shot(self.project, key, key, 'reaction', 'Wait.')

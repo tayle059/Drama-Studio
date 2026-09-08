@@ -47,9 +47,10 @@ medium/high AI review issues. Passing shots stay out of the way, and **Approve
 cut** saves a fingerprint so later cut changes reopen the review gate.
 
 Export starts with a delivery card and one **Export episode** action. The
-YouTube preset and subtitle choice remain visible; timeline editing, render
-settings, recovery, audio-bed controls, backups, and detailed preflight rows
-are available through **Show advanced export tools**.
+YouTube preset and subtitle choice remain visible; that action creates the
+video, subtitles, manifest, edit list, project backup, and handoff ZIP. Timeline
+editing, render settings, recovery, audio-bed controls, and detailed preflight
+rows are available through **Show advanced export tools**.
 
 Review follows the same pattern: the screening room, take decision, shot board,
 and visual shot strip stay visible, while the detailed shot inspector,
