@@ -1,4 +1,4 @@
-# Drama Studio 0.99.18
+# Drama Studio 0.99.19
 
 A personal cinema workspace for local LTX-2.5 video and native dialogue generation.
 
@@ -6,7 +6,7 @@ The product direction and model-orchestration scope are recorded in
 [PROJECT_GOAL.md](PROJECT_GOAL.md). The guided-workflow redesign and measurable
 cleanup phases are recorded in [UX_CLEANUP_PLAN.md](UX_CLEANUP_PLAN.md).
 
-Version 0.99.18 continues the guided-workflow redesign. Home now shows one
+Version 0.99.19 continues the guided-workflow redesign. Home now shows one
 plain-language next action, a five-stage creative progress rail, recent episode
 cards, and one persistent AI job bar. The bar reports parent-stage and child-item
 progress and identifies a run left by a closed session so it can be recovered
@@ -40,6 +40,10 @@ Create's optional technical controls are organized by **Advanced focus**:
 Story & screenplay, Coverage & direction, World continuity, or Production &
 delivery. Choose one inspector at a time, or explicitly show all advanced
 tools when you need the complete toolbox.
+
+Wan2GP render launches now use unbuffered Python output and persist the per-shot
+stdout/stderr logs, so a long model load remains visible and recoverable after a
+closed session.
 
 Review now starts with a **Review by exception** queue. It lists only included
 shots with missing or failed renders, unresolved take decisions, or saved

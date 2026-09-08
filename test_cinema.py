@@ -142,6 +142,36 @@ class CinemaTests(unittest.TestCase):
                 app.core.render_shot(self.project)
         self.assertEqual(app.load('test')[1]['shots'][0]['status'], 'error')
 
+    def test_render_launches_wan2gp_with_unbuffered_output(self):
+        app.core.add_shot(self.project, 'startup-check', 'Kitchen', 'reaction', 'She waits.')
+        captured = {}
+
+        def fake_run(command, **kwargs):
+            if '--output-dir' not in command:
+                return subprocess.CompletedProcess(command, 0, 'No models are currently loaded\n', '')
+            captured['command'] = command
+            captured['env'] = kwargs.get('env', {})
+            output_dir = Path(command[command.index('--output-dir') + 1])
+            output_dir.mkdir(parents=True, exist_ok=True)
+            (output_dir / 'startup-check.mp4').write_bytes(b'video')
+            return subprocess.CompletedProcess(command, 0, '', '')
+
+        media = {
+            'path': str(self.project / 'rendered' / 'startup-check.mp4'),
+            'size_bytes': 5,
+            'duration_seconds': 5.0,
+            'video': {'codec': 'h264', 'width': 512, 'height': 288},
+            'audio': None,
+            'has_audio': False,
+            'probe_status': 'verified',
+        }
+        with patch.object(app.core.subprocess, 'run', side_effect=fake_run), patch.object(app.core, 'inspect_media', return_value=media):
+            app.core.render_shot(self.project)
+
+        self.assertEqual(captured['command'][1], '-u')
+        self.assertEqual(captured['command'][2], 'wgp.py')
+        self.assertEqual(captured['env']['PYTHONUNBUFFERED'], '1')
+
     def test_generation_error_explains_gpu_memory_recovery(self):
         message = app.format_generation_error(RuntimeError('CUDA out of memory while allocating latent'))
         self.assertIn('512×288', message)

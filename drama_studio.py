@@ -1345,6 +1345,7 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
     )
     command = [
         str(executable("python")),
+        "-u",
         "wgp.py",
         "--config",
         str(RENDER_ROOT / "drama-config"),
