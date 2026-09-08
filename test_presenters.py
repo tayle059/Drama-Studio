@@ -3,6 +3,7 @@ import unittest
 from presenters.characters import render_cast_style_card, render_character_board
 from presenters.create import render_story_package_card, render_story_package_preview
 from presenters.home import render_episode_cards, render_home
+from presenters.review import render_review_issue_queue
 
 
 class HomePresenterTests(unittest.TestCase):
@@ -112,6 +113,24 @@ class CharactersPresenterTests(unittest.TestCase):
         self.assertIn('Mara&#x27;s kitchen', html)
         self.assertIn('2 active shot(s)', html)
         self.assertIn('Grounded &amp; intimate', html)
+
+
+class ReviewPresenterTests(unittest.TestCase):
+    def test_review_queue_renders_only_supplied_exceptions_and_escapes_text(self):
+        html = render_review_issue_queue([
+            {'shot_id': 'shot-01', 'scene': '<Kitchen>', 'severity': 'high', 'issue': 'Face & timing', 'fix': 'Try a new take.'},
+            {'shot_id': 'shot-02', 'scene': 'Hall', 'severity': 'low', 'issue': 'Optional note', 'fix': 'Review it.'},
+        ])
+        self.assertIn('REVIEW BY EXCEPTION', html)
+        self.assertIn('2 open issue(s)', html)
+        self.assertIn('&lt;Kitchen&gt;', html)
+        self.assertIn('Face &amp; timing', html)
+
+    def test_review_queue_states_are_plain_language(self):
+        self.assertIn('Create an episode first', render_review_issue_queue(None, empty=True))
+        self.assertIn('CUT APPROVED', render_review_issue_queue([], approved=True))
+        self.assertIn('Approve the cut again', render_review_issue_queue([], approval={'approved_at': 'now'}, approved=False))
+        self.assertIn('Approve the cut when ready', render_review_issue_queue([]))
 
 
 if __name__ == '__main__':
