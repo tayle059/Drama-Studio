@@ -515,7 +515,14 @@ class Orchestrator:
         except (OSError, urllib.error.URLError, TimeoutError) as exc:
             return False, str(exc)
 
-    def prepare_provider(self, role: str, *, endpoint: str = "", current_model: str = "") -> list[str]:
+    def prepare_provider(
+        self,
+        role: str,
+        *,
+        endpoint: str = "",
+        current_model: str = "",
+        comfyui_endpoint: str = "",
+    ) -> list[str]:
         """Release writer GPU memory before a different heavy provider starts."""
         policy = self._registry.get("resource_policy", {})
         if role in {"writing", "review"}:
@@ -548,7 +555,10 @@ class Orchestrator:
             return []
         comfy_note = []
         if role not in {"image_generation", "image_generation_quality", "identity_consistency"}:
-            ok, detail = self._free_comfyui(endpoint)
+            # ``endpoint`` belongs to LM Studio for writer/review jobs. Video
+            # jobs need an explicit ComfyUI endpoint so cached image weights
+            # are released before Wan2GP starts using the GPU.
+            ok, detail = self._free_comfyui(comfyui_endpoint or endpoint)
             if ok:
                 comfy_note.append(detail)
         loaded = self._lmstudio_loaded_models(endpoint)
@@ -584,6 +594,7 @@ class Orchestrator:
         payload: dict[str, Any] | None = None,
         endpoint: str = "",
         current_model: str = "",
+        comfyui_endpoint: str = "",
     ) -> Iterator[dict[str, Any]]:
         """Run a persisted, GPU-exclusive orchestration job."""
         episode = Path(project).resolve()
@@ -611,7 +622,12 @@ class Orchestrator:
             self._update_job(episode, job["id"], status="blocked", finished_at=now_iso(), error=str(exc))
             raise
         try:
-            preparation = self.prepare_provider(role, endpoint=endpoint, current_model=current_model)
+            preparation = self.prepare_provider(
+                role,
+                endpoint=endpoint,
+                current_model=current_model,
+                comfyui_endpoint=comfyui_endpoint,
+            )
             job = self._update_job(episode, job["id"], status="running", started_at=now_iso(), preparation=preparation, preflight=gate)
             restoration: list[str] = []
             try:

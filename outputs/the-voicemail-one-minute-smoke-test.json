@@ -54,17 +54,26 @@
         "elapsed_seconds_observed": 311,
         "result": "stopped",
         "detail": "No output file after recommended low-VRAM profile probe."
+      },
+      {
+        "resolution": "512x288",
+        "profile": 4,
+        "elapsed_seconds_observed": 900,
+        "result": "stopped",
+        "detail": "Corrected orchestration handoff released ComfyUI and unloaded LM Studio; Wan2GP still produced no GPU activity or MP4 during the clean probe."
       }
     ],
     "rendered_shots": 0,
     "playable_video": false,
-    "limitation": "Wan2GP stays CPU-bound on this RTX 5060 Laptop configuration during LTX-2.5 NVFP4 loading/rendering; no MP4 was produced in the measured probes.",
-    "compatibility_patch": "C:/Users/tayle/Documents/Codex/LTX-Drama/models/ltx2/ltx_core/text_encoders/gemma/tokenizer.py"
+    "limitation": "Wan2GP starts under the installed CUDA runtime, but LTX-2.5 NVFP4 remained CPU-bound during the clean probe even after ComfyUI cache release; no MP4 was produced in the measured probes.",
+    "compatibility_patch": "C:/Users/tayle/Documents/Codex/LTX-Drama/models/ltx2/ltx_core/text_encoders/gemma/tokenizer.py",
+    "handoff_fix_verified": true
   },
   "resume_state": {
     "episode_ready_to_resume": true,
     "included_shots_remain_in_cut": 12,
-    "batch_runs_interrupted": 6,
-    "benchmark_report": "episodes/the-voicemail-4a4a64/benchmarks/benchmark-report.json"
+    "batch_runs_interrupted": 7,
+    "benchmark_report": "episodes/the-voicemail-4a4a64/benchmarks/benchmark-report.json",
+    "orphaned_provider_jobs_reconciled": 4
   }
 }

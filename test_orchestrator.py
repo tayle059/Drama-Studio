@@ -91,6 +91,18 @@ class OrchestratorTests(unittest.TestCase):
         self.assertIn('released cached models', detail)
         self.assertEqual(request.call_args.args[0].full_url, 'http://custom-comfy:8188/free')
 
+    def test_video_provider_uses_explicit_comfyui_endpoint_when_lmstudio_is_also_configured(self):
+        with patch.object(self.orchestrator, '_free_comfyui', return_value=(True, 'ComfyUI released cached models.')) as free, \
+                patch.object(self.orchestrator, '_lmstudio_loaded_models', return_value=[]), \
+                patch.object(self.orchestrator, '_lms_executable', return_value=None):
+            notes = self.orchestrator.prepare_provider(
+                'video',
+                endpoint='http://127.0.0.1:1234',
+                comfyui_endpoint='http://127.0.0.1:8188',
+            )
+        free.assert_called_once_with('http://127.0.0.1:8188')
+        self.assertEqual(notes, ['ComfyUI released cached models.', 'LM Studio unload was not automatic: LM Studio CLI (lms) was not found on PATH.'])
+
     def test_lmstudio_switches_writer_when_api_reports_no_loaded_models(self):
         with patch.object(self.orchestrator, '_lmstudio_active_models', return_value=[]), \
                 patch.object(self.orchestrator, '_lms_executable', return_value='lms'), \

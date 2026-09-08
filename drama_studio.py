@@ -1328,6 +1328,10 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
     env.update(
         {
             "PYTHONUTF8": "1",
+            # Wan2GP is launched headlessly with stdout/stderr redirected to
+            # the per-shot logs. Force line buffering so a long model load is
+            # observable and an interrupted probe leaves useful diagnostics.
+            "PYTHONUNBUFFERED": "1",
             "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
             "MPLCONFIGDIR": str(PROJECT_ROOT / ".mplconfig"),
         }
@@ -1376,6 +1380,11 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
     ai = episode.get("ai", {}) if isinstance(episode.get("ai", {}), dict) else {}
     endpoint = str(ai.get("endpoint", ""))
     current_model = str(ai.get("model", ""))
+    comfyui = episode.get("comfyui", {}) if isinstance(episode.get("comfyui", {}), dict) else {}
+    comfyui_endpoint = str(
+        comfyui.get("endpoint", os.environ.get("DRAMA_STUDIO_COMFYUI_ENDPOINT", "http://127.0.0.1:8188"))
+        or "http://127.0.0.1:8188"
+    ).strip().rstrip("/")
     try:
         with ORCHESTRATOR.job(
             project,
@@ -1385,6 +1394,7 @@ def render_shot(project_value: str | Path, shot_id: str | None = None) -> tuple[
             payload=orchestration_payload,
             endpoint=endpoint,
             current_model=current_model,
+            comfyui_endpoint=comfyui_endpoint,
         ) as orchestration_job:
             shot["orchestration_job_id"] = orchestration_job["id"]
             episode.setdefault("orchestration", {})["last_job_id"] = orchestration_job["id"]
@@ -1440,10 +1450,14 @@ def recover_interrupted_renders(project_value: str | Path) -> str:
     verifies them; missing outputs become retryable errors.
     """
     project, episode = load_episode(project_value)
+    # A direct render can be interrupted outside a production batch. Reconcile
+    # any persisted provider jobs left in ``running`` so the retry controls do
+    # not treat a dead Wan2GP process as still active.
+    orphaned_jobs = ORCHESTRATOR.recover_jobs(project)
     interrupted = [shot for shot in episode.get("shots", []) if shot.get("status") == "rendering"]
     running_runs = [run for run in episode.get("batch_runs", [])
                     if isinstance(run, dict) and run.get("status") == "running"]
-    if not interrupted and not running_runs:
+    if not interrupted and not running_runs and not orphaned_jobs:
         return "No interrupted renders were found."
     recovered = 0
     retryable = 0
@@ -1478,7 +1492,12 @@ def recover_interrupted_renders(project_value: str | Path) -> str:
         run["completed_shots"] = list(dict.fromkeys([*(run.get("completed_shots", []) or []), *[item for item in recovered_ids if item in run_shots]]))
         run["failed_shots"] = list(dict.fromkeys([*(run.get("failed_shots", []) or []), *[item for item in retryable_ids if item in run_shots]]))
     save_episode(project, episode)
-    suffix = f" Marked {len(running_runs)} production run(s) interrupted." if running_runs else ""
+    suffix_parts = []
+    if running_runs:
+        suffix_parts.append(f"Marked {len(running_runs)} production run(s) interrupted.")
+    if orphaned_jobs:
+        suffix_parts.append(f"Marked {len(orphaned_jobs)} provider job(s) orphaned.")
+    suffix = (" " + " ".join(suffix_parts)) if suffix_parts else ""
     return f"Recovered {recovered} interrupted render(s); {retryable} shot(s) are ready to retry.{suffix}"
 
 
