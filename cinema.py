@@ -812,19 +812,6 @@ def _story_package_signature(episode):
     """Identify the creative material covered by the story approval gate."""
     story_plan = episode.get('story_plan', {}) if isinstance(episode.get('story_plan', {}), dict) else {}
     script = episode.get('script', {}) if isinstance(episode.get('script', {}), dict) else {}
-    raw_characters = episode.get('characters', {}) if isinstance(episode.get('characters', {}), dict) else {}
-    characters = {
-        key: {
-            'name': item.get('name', key),
-            'description': item.get('description', ''),
-        }
-        for key, item in raw_characters.items() if isinstance(item, dict)
-    }
-    raw_bible = episode.get('visual_bible', {}) if isinstance(episode.get('visual_bible', {}), dict) else {}
-    visual_bible = {
-        key: raw_bible.get(key, '')
-        for key in ('tone', 'palette', 'camera_language', 'continuity_rules')
-    }
     shots = [
         {
             'id': item.get('id', ''),
@@ -841,8 +828,6 @@ def _story_package_signature(episode):
         'premise': story_plan.get('premise', episode.get('metadata', {}).get('logline', '')),
         'beats': story_plan.get('beats', []),
         'screenplay': script.get('text', ''),
-        'characters': characters,
-        'visual_bible': visual_bible,
         'shots': shots,
     }
     encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
@@ -914,6 +899,158 @@ def approve_story_package(value):
     return story_package_card_html(value), 'Story package approved. Next: finish character references, voices, and the visual style.'
 
 
+def _cast_style_signature(episode):
+    """Fingerprint the cast, look, world assets, and saved voice choices."""
+    raw_characters = episode.get('characters', {}) if isinstance(episode.get('characters', {}), dict) else {}
+    characters = {}
+    for key, item in raw_characters.items():
+        if not isinstance(item, dict):
+            continue
+        references = item.get('reference_images', []) or []
+        if isinstance(references, str):
+            references = [references]
+        characters[key] = {
+            'name': item.get('name', key),
+            'description': item.get('description', ''),
+            'voice_description': item.get('voice_description', ''),
+            'voice_id': item.get('voice_id', ''),
+            'reference_image': item.get('reference_image', ''),
+            'reference_images': sorted(str(ref) for ref in references),
+            'voice_audio_path': item.get('voice_audio_path', ''),
+        }
+    bible = episode.get('visual_bible', {}) if isinstance(episode.get('visual_bible', {}), dict) else {}
+    assets = episode.get('continuity_assets', {}) if isinstance(episode.get('continuity_assets', {}), dict) else {}
+    world = {}
+    for kind in ('locations', 'props'):
+        records = assets.get(kind, {}) if isinstance(assets.get(kind, {}), dict) else {}
+        world[kind] = {
+            key: {
+                'name': item.get('name', key),
+                'description': item.get('description', ''),
+                'continuity_notes': item.get('continuity_notes', ''),
+                'reference_images': sorted(str(ref) for ref in (item.get('reference_images', []) or [])),
+            }
+            for key, item in records.items() if isinstance(item, dict)
+        }
+    voices = episode.get('voices', {}) if isinstance(episode.get('voices', {}), dict) else {}
+    voice_records = {
+        key: {
+            'path': item.get('path', ''),
+            'model_id': item.get('model_id', ''),
+            'instruction': item.get('instruction', ''),
+        }
+        for key, item in voices.items() if isinstance(item, dict)
+    }
+    payload = {
+        'characters': characters,
+        'visual_bible': {key: bible.get(key, '') for key in ('tone', 'palette', 'camera_language', 'continuity_rules')},
+        'world': world,
+        'voices': voice_records,
+    }
+    encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _cast_style_state(episode):
+    characters = episode.get('characters', {}) if isinstance(episode.get('characters', {}), dict) else {}
+    bible = episode.get('visual_bible', {}) if isinstance(episode.get('visual_bible', {}), dict) else {}
+    assets = episode.get('continuity_assets', {}) if isinstance(episode.get('continuity_assets', {}), dict) else {}
+    reference_count = 0
+    missing_references = []
+    missing_voice_direction = []
+    for key, character in characters.items():
+        if not isinstance(character, dict):
+            continue
+        refs = character.get('reference_images', []) or []
+        if isinstance(refs, str):
+            refs = [refs]
+        if character.get('reference_image') and character.get('reference_image') not in refs:
+            refs = [character.get('reference_image'), *refs]
+        refs = [str(ref).strip() for ref in refs if str(ref).strip()]
+        reference_count += len(refs)
+        name = str(character.get('name', key) or key)
+        if not refs:
+            missing_references.append(name)
+        if not str(character.get('voice_description', '') or '').strip():
+            missing_voice_direction.append(name)
+    look_fields = sum(bool(str(bible.get(key, '') or '').strip()) for key in ('tone', 'palette', 'camera_language', 'continuity_rules'))
+    location_count = len(assets.get('locations', {}) or {}) if isinstance(assets.get('locations', {}), dict) else 0
+    prop_count = len(assets.get('props', {}) or {}) if isinstance(assets.get('props', {}), dict) else 0
+    ready = bool(characters and not missing_references and not missing_voice_direction and look_fields >= 3)
+    return {
+        'ready': ready,
+        'character_count': len(characters),
+        'reference_count': reference_count,
+        'missing_references': missing_references,
+        'missing_voice_direction': missing_voice_direction,
+        'look_fields': look_fields,
+        'location_count': location_count,
+        'prop_count': prop_count,
+        'voice_sample_count': sum(bool(isinstance(item, dict) and item.get('path')) for item in (episode.get('voices', {}) or {}).values()),
+    }
+
+
+def _cast_style_approval(episode):
+    workflow = episode.get('workflow', {}) if isinstance(episode.get('workflow', {}), dict) else {}
+    approvals = workflow.get('approvals', {}) if isinstance(workflow.get('approvals', {}), dict) else {}
+    approval = approvals.get('cast_style', {}) if isinstance(approvals.get('cast_style', {}), dict) else {}
+    approved = bool(approval.get('approved_at')) and approval.get('signature') == _cast_style_signature(episode)
+    return approval, approved
+
+
+def cast_style_card_html(value):
+    """Render the single cast-and-style approval checkpoint."""
+    value = value or startup_episode_key()
+    if not value:
+        return '<section class="story-package-card is-empty"><div><span>CAST &amp; STYLE</span><h3>Create an episode first</h3><p>Character identities, voices, and visual continuity will appear here.</p></div></section>'
+    _, episode = load(value)
+    state = _cast_style_state(episode)
+    approval, approved = _cast_style_approval(episode)
+    if approved:
+        state_class, label, detail = 'is-approved', 'APPROVED', 'The cast and style package matches your approval.'
+    elif approval.get('approved_at'):
+        state_class, label, detail = 'is-review', 'REVIEW CHANGES', 'The cast or style changed after approval. Review the current package.'
+    elif state['ready']:
+        state_class, label, detail = 'is-review', 'READY FOR APPROVAL', 'Review the identity cards and visual direction, then approve the production look.'
+    else:
+        missing = state['missing_references'] or state['missing_voice_direction']
+        missing_text = f' · Missing: {", ".join(missing[:2])}' if missing else ''
+        state_class, label, detail = 'is-empty', 'NEEDS SETUP', f'Add references, voice direction, and the visual look before approval{missing_text}.'
+    return (
+        f'<section class="story-package-card {state_class}">'
+        f'<div><span>CAST &amp; STYLE · {html.escape(label)}</span><h3>{html.escape(detail)}</h3>'
+        f'<p>{state["character_count"]} character(s) · {state["reference_count"]} reference(s) · '
+        f'{state["voice_sample_count"]} voice sample(s) · {state["look_fields"]}/4 look fields · '
+        f'{state["location_count"]} location(s) · {state["prop_count"]} prop(s)</p></div></section>'
+    )
+
+
+def approve_cast_style(value):
+    """Record the second approval gate after cast and look review."""
+    if not value:
+        raise ValueError('Choose an episode first.')
+    path, episode = load(value)
+    state = _cast_style_state(episode)
+    if not state['ready']:
+        missing = state['missing_references'] or state['missing_voice_direction']
+        details = ', '.join(missing[:3]) if missing else 'complete the visual direction fields'
+        raise ValueError(f'Finish the cast and style setup before approving it: {details}.')
+    workflow = episode.setdefault('workflow', {})
+    approvals = workflow.setdefault('approvals', {})
+    approvals['cast_style'] = {
+        'version': 1,
+        'approved_at': core.now_iso(),
+        'signature': _cast_style_signature(episode),
+        'character_count': state['character_count'],
+        'reference_count': state['reference_count'],
+        'look_fields': state['look_fields'],
+        'location_count': state['location_count'],
+        'prop_count': state['prop_count'],
+    }
+    core.save_episode(path, episode)
+    return cast_style_card_html(value), 'Cast and style approved. Next: generate the episode.'
+
+
 def _episode_stage_snapshot(value):
     """Return the small creative state model used by Home.
 
@@ -961,12 +1098,15 @@ def _episode_stage_snapshot(value):
 
     story_built = bool(scene_count and shots)
     _, story_ready = _story_approval(episode)
-    cast_ready = bool(characters and reference_count)
+    cast_style_state = _cast_style_state(episode)
+    _, cast_style_approved = _cast_style_approval(episode)
+    cast_material_ready = cast_style_state['ready']
+    cast_ready = bool(cast_material_ready and cast_style_approved)
     production_ready = bool(included and len(rendered) == len(included))
     review_ready = bool(shots and unrated == 0)
     stages = [
         ('Story', story_ready, ('Approved' if story_ready else f'{scene_count} scene(s) · {len(shots)} shot(s)')),
-        ('Cast & style', cast_ready, f'{len(characters)} character(s) · {reference_count} reference(s)'),
+        ('Cast & style', cast_ready, ('Approved' if cast_ready else f'{len(characters)} character(s) · {reference_count} reference(s)')),
         ('Production', production_ready, f'{len(rendered)}/{len(included)} shots ready'),
         ('Review', review_ready, 'All shots reviewed' if review_ready else f'{unrated} decision(s) left'),
         ('Export', exported, 'Delivery ready' if exported else 'Waiting for approved cut'),
@@ -978,9 +1118,12 @@ def _episode_stage_snapshot(value):
     elif not story_ready:
         action, workspace = 'Review story package', 'create'
         subtitle = 'Review the screenplay, cast suggestions, look, and shot plan before approving them.'
-    elif not cast_ready:
+    elif not cast_material_ready:
         action, workspace = 'Finish cast and style', 'characters'
         subtitle = 'Approve character references and the visual identity before rendering.'
+    elif not cast_style_approved:
+        action, workspace = 'Approve cast and style', 'characters'
+        subtitle = 'The cast and visual direction are ready for your second approval checkpoint.'
     elif not production_ready:
         remaining = max(0, len(included) - len(rendered))
         action, workspace = 'Continue production', 'create'
@@ -7892,6 +8035,7 @@ def build_ui():
         startup_dashboard, startup_rows, startup_next = dashboard(startup_value)
         startup_home_summary, startup_home_action, startup_home_stages = home_view(startup_value)
         startup_story_package = story_package_card_html(startup_value)
+        startup_cast_style = cast_style_card_html(startup_value)
         startup_job_bar = shared_job_bar_html(startup_value)
         startup_workflow_image, startup_workflow_rows, startup_workflow_status = workflow_map(startup_value)
         startup_workflow_canvas = _workflow_canvas_html(startup_workflow_rows, startup_workflow_status)
@@ -8232,7 +8376,12 @@ def build_ui():
                         gr.Markdown('Camera choices are prompt direction. An ending frame can guide a controlled start-to-end move. Start with short takes; character and voice consistency need review.')
                         prompt_preview = gr.Textbox(label='Saved direction', interactive=False, lines=3)
             with gr.Tab('Characters', id='characters'):
-                cast_selected = gr.Dropdown(choices=[], label='Edit a saved character', info='Clear the selection to add someone new.')
+                gr.Markdown('## Approve the cast and style\nReview the identity cards, voice direction, references, and visual language before spending render time.')
+                cast_style_card = gr.HTML(value=startup_cast_style)
+                with gr.Row():
+                    approve_cast_style_button = gr.Button('Approve cast & style', variant='primary', scale=1)
+                    cast_style_approval_status = gr.Textbox(label='Next step', value='Complete the cast and style setup, then approve it.', interactive=False, scale=3)
+                cast_selected = gr.Dropdown(choices=[], label='Character to edit', info='Clear the selection to add someone new.')
                 with gr.Row():
                     cast_image = gr.Image(type='filepath', sources=['upload'], label='Character reference', height=340)
                     with gr.Column():
@@ -8494,6 +8643,7 @@ def build_ui():
         ui_refresh_timer.tick(shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
         ui_refresh_timer.tick(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
+        ui_refresh_timer.tick(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
         system_check_button.click(runtime_diagnostics, outputs=runtime_outputs).then(
             run_provider_benchmark,
             project,
@@ -8562,6 +8712,7 @@ def build_ui():
         project.change(shared_job_bar_html, project, job_bar, queue=False, show_progress='hidden')
         project.change(episode_library_cards_html, project, home_library_cards, queue=False, show_progress='hidden')
         project.change(story_package_card_html, project, story_package_card, queue=False, show_progress='hidden')
+        project.change(cast_style_card_html, project, cast_style_card, queue=False, show_progress='hidden')
         project.change(load_ai_settings_and_discover, project, [lmstudio_endpoint, lmstudio_model, lmstudio_status])
         project.change(cast_ai_state, project, [cast_ai_table, cast_ai_status])
         project.change(load_comfyui_settings, project, [comfy_endpoint, comfy_checkpoint, comfy_identity_mode])
@@ -8685,6 +8836,11 @@ def build_ui():
             guard(approve_story_package),
             project,
             [story_package_card, story_approval_status],
+        ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards)
+        approve_cast_style_button.click(
+            guard(approve_cast_style),
+            project,
+            [cast_style_card, cast_style_approval_status],
         ).then(home_view, project, home_outputs).then(episode_library_cards_html, project, home_library_cards)
         ai_queue_button.click(guard(draft_queue_with_ai), [project, lmstudio_endpoint, lmstudio_model], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])
         draft_queue_button.click(guard(draft_story_queue), [project, queue_coverage], [status, story_plan_preview, queue_table, beat_table]).then(guard(board), [project, selected], board_outputs).then(queue_preflight, [project, batch_scope, batch_scene], [queue_preflight_table, queue_preflight_status])

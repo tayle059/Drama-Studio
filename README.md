@@ -22,6 +22,13 @@ approval gate. Individual writing and queue operations are removed from the
 default path while their existing implementations remain available for the
 advanced workflow migration.
 
+The guided path also has a separate **Cast & style** checkpoint in
+**Characters**. Review the generated identity cards, references, voice
+direction, and visual bible there, then choose **Approve cast & style** before
+rendering. Changes to wardrobe, references, voices, locations, props, or the
+visual look reopen this checkpoint without invalidating the approved narrative
+package.
+
 The Windows launcher keeps editable episodes, generated media, caches, reports,
 and logs in the per-user `Drama Studio\\Data` folder. The installed program
 directory contains the app code and can be upgraded without overwriting your

@@ -1,12 +1,20 @@
 # Drama Studio UX cleanup plan
 
+This is the working cleanup plan for turning the existing production toolbox
+into a small, guided cinema workspace. It is written against the current
+working tree so the next implementation step is clear before more controls are
+added.
+
 ## Why the current app feels hard to start
 
 Drama Studio has most of the production capabilities it needs, but it presents
 those capabilities as individual controls instead of as one guided workflow.
-The current Gradio interface contains 121 buttons, 116 dropdowns, 85 text boxes,
-21 accordions, and 27 tables. The Story & Queue tab alone has 47 buttons and
-Cinema has 33. A new user must understand screenplay parsing, coverage,
+The current Gradio interface contains 125 button declarations, 116 dropdowns,
+88 text boxes, 26 accordions, and 27 tables in a 9,000-line module. The source
+count includes controls that are hidden behind the guided path, which is why
+the first cleanup target is information architecture rather than deleting
+working capabilities. The Story & Queue and Cinema surfaces still expose the
+largest clusters of controls. A new user must understand screenplay parsing, coverage,
 storyboards, voice passes, model providers, queue scopes, preflight checks,
 review states, render settings, and export gates before making the first useful
 decision.
@@ -31,6 +39,31 @@ The problem is structural:
 - Provider and model names are treated as user decisions even though the
   orchestrator already knows which provider belongs to each stage.
 
+### Running-state audit
+
+The live local app at `127.0.0.1:7862` confirms that the shell cleanup is only
+partly visible to a first-time user. Home is understandable and Create starts
+with **Build the story package**, but the same Create screen still places the
+screenplay editor, parsed-scene table, editable beats table, render queue, and
+several collapsed AI panels directly below it. A user who has not approved a
+story package can therefore still choose from many unrelated tools. The next
+cleanup must change what is visible in the default state, not only rename the
+tabs or hide provider fields.
+
+The default Create screen should show, in order:
+
+1. the episode premise and **Build the story package**;
+2. the story-package review card and **Approve story package**;
+3. the current checkpoint's one repair or approval action;
+4. a short read-only preview of the saved screenplay, cast suggestions, look,
+   scenes, and shots;
+5. one collapsed **Advanced tools** entry for manual screenplay editing,
+   tables, individual AI passes, queue controls, and render settings.
+
+Those legacy controls remain available, but they do not compete with the
+guided path before the user chooses Advanced tools or reaches the relevant
+checkpoint.
+
 Thirty seconds before opening Drama Studio, the intended user has an episode
 idea, a rough script, or an existing series they want to continue. In their own
 words, the job is: **“Help me turn this story into an episode, show me the few
@@ -44,14 +77,16 @@ reviews the result. Drama Studio selects models, creates intermediate assets,
 manages GPU memory, saves progress, checks quality, retries safe failures, and
 assembles the episode behind the scenes.
 
-The application should have four primary workspaces:
+The application should have five primary workspaces:
 
 1. **Home** — start an episode or continue the current one.
 2. **Create** — move through the current creative checkpoint with one obvious
    next action.
 3. **Review** — watch the cut, inspect AI-found issues, approve or regenerate
    scenes and shots.
-4. **Export** — choose a delivery preset and create the final YouTube package.
+4. **Characters** — approve cast, voices, references, and the visual identity
+   before expensive video work begins.
+5. **Export** — choose a delivery preset and create the final YouTube package.
 
 Model setup, provider health, benchmarks, raw job history, memory profiles, and
 recovery tools belong in **Settings & diagnostics**. They remain available for
@@ -246,7 +281,7 @@ user visiting a model setting or queue panel.
 - Add approve/regenerate/edit actions at card level.
 
 Success: the user can approve the episode's cast, visual style, locations, and
-voices from one screen.
+voices from one screen, with edits reopening only this checkpoint.
 
 ### Phase 4 — One production action
 
@@ -324,6 +359,30 @@ The first Phase 2 slice is implemented:
 - Provider fields and individual writer/batch action rows are hidden from the
   default story path.
 
-The remaining Phase 2 target is to add tailored scene coverage and shot
-direction to the combined run, persist parent-stage progress for restart
-recovery, and finish the explicit Advanced-mode home for individual reruns.
+The second approval slice is now in the working tree:
+
+- Characters begins with a compact **Cast & style** review card and one
+  approval action.
+- The card checks every saved character for a reference and voice direction,
+  checks the visual-bible fields, and reports locations, props, and voice
+  samples without exposing provider controls.
+- Cast/style approval stores its own fingerprint. Editing a wardrobe, reference,
+  voice, or look reopens the cast/style gate while leaving story approval intact.
+- Story fingerprints now cover narrative material and shot planning only;
+  identity and look edits belong to the cast/style gate.
+
+The next implementation order is:
+
+1. finish scene coverage and shot direction inside **Build episode plan**;
+2. show parent-stage progress and restart recovery in the shared job bar;
+3. finish the Characters card layout so image, voice, world assets, and
+   continuity edits are grouped by character or location;
+4. add one **Generate episode** action that supervises storyboard, dialogue,
+   video, review, and assembly;
+5. move individual writing, queue, and render controls into an explicit
+   Advanced inspector;
+6. simplify Review to an issue queue and Export to one delivery action.
+
+Each step must preserve existing episode JSON/media, keep the orchestrator as
+the only model-switching layer, and add a focused regression test before the
+next surface is collapsed.

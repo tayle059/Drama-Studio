@@ -54,12 +54,14 @@ of production tools.
 
 ## Primary application structure
 
-Drama Studio has four creative workspaces:
+Drama Studio has five creative workspaces:
 
 - **Home:** start or continue an episode and see the single next step.
 - **Create:** review the current story, cast, style, or production checkpoint.
 - **Review:** screen the cut, inspect AI-found issues, and accept, regenerate,
   or edit affected scenes and shots.
+- **Characters:** approve cast identities, references, voices, locations, props,
+  and the visual identity before video rendering.
 - **Export:** choose the delivery preset and create the final package.
 
 **Settings & diagnostics** contains model readiness, provider health,
@@ -96,8 +98,9 @@ local models can replace current ones without redesigning the product.
 
 The default workflow has three human approval gates:
 
-1. **Story approval:** outline, screenplay, cast roles, visual direction, and
-   shot plan are coherent enough to produce.
+1. **Story approval:** premise, outline, screenplay, scene coverage, and shot
+   plan are coherent enough to produce. Cast suggestions remain editable until
+   the second gate.
 2. **Cast and style approval:** character identities, voices, locations, props,
    and the visual language are consistent enough to spend video-render time.
 3. **Cut approval:** AI-flagged issues are resolved or accepted and the episode
@@ -129,19 +132,23 @@ action and no more than two visible secondary actions.
 
 ## Current priority
 
-Version 0.99.13 has the guided story entry point and the first durable creative
-approval. **Build episode plan** now chains beats, screenplay, cast extraction,
-visual direction, and the editable shot scaffold. Story approval stores a
-content fingerprint and automatically returns to review after a creative edit.
-The immediate priority is to finish the guided story workflow:
+The 0.99.13 guided shell is in place. **Build episode plan** chains beats,
+screenplay, cast extraction, visual direction, and the editable shot scaffold.
+Story approval stores a narrative fingerprint, while the working cast/style
+gate stores a separate fingerprint for identity and look changes. The current
+priority is to complete the guided path in this order:
 
 1. add tailored scene coverage and shot direction to **Build episode plan**;
-2. persist the complete combined run as one recoverable workflow with clear stage
-   progress;
-3. refine the editable story package around screenplay, cast, look, and shots;
-4. move individual writing passes into an explicit Advanced mode;
-5. preserve the current tested generation functions and episode data while the
-   new workflow replaces the existing Create screen.
+2. persist parent-stage progress and restart recovery in the shared job bar;
+3. finish the Characters workspace as one approval-ready cast/style board;
+4. add one **Generate episode** action that supervises the production queue;
+5. move individual writing, queue, and render passes into an explicit Advanced
+   inspector;
+6. simplify Review and Export around issue resolution and one delivery action;
+7. package the result for Windows and run first-user usability checks.
+
+Every step must preserve the tested local generation pipeline, existing episode
+data, and reproducible prompts, references, seeds, model IDs, and settings.
 
 The detailed migration and acceptance criteria live in
 `UX_CLEANUP_PLAN.md`.

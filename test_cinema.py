@@ -2294,7 +2294,7 @@ MARA follows him outside, holding the unopened envelope.'''
                     'continuity_rules': 'Mara keeps the green sweater; preserve screen direction between scenes.',
                 })),
             ],
-        ) as request:
+        ) as request, patch.object(app.ORCHESTRATOR, 'prepare_provider', return_value=[]), patch.object(app.ORCHESTRATOR, 'restore_provider', return_value=[]):
             status, markdown, drafted, scene_rows, queue, beat_rows = app.build_episode_blueprint_with_ai(
                 'test', 'A secret arrives at the wrong door.', 60, 'http://127.0.0.1:1234', 'local-drama-7b'
             )
@@ -2476,9 +2476,19 @@ MARA follows him outside, holding the unopened envelope.'''
         # Adding the reference image and voice is Cast & Style work (gate 2) and
         # must not re-invalidate the already-approved story package (gate 1).
         app.save_cast('test', 'Mara', 'Green sweater', 'Quiet voice', str(reference), selected='mara', voice_id='voice-mara')
+        app.save_visual_bible('test', 'Grounded drama', 'Warm amber', 'Patient medium shots', 'Keep the green sweater.')
+        _, action, _ = app.home_view('test')
+        self.assertEqual(action, 'Approve cast and style')
+        self.assertEqual(app.next_home_workspace('test'), 'characters')
+        card, approval_status = app.approve_cast_style('test')
+        self.assertIn('APPROVED', card)
+        self.assertIn('Next: generate the episode', approval_status)
         _, action, _ = app.home_view('test')
         self.assertEqual(action, 'Continue production')
         self.assertEqual(app.next_home_workspace('test'), 'create')
+        app.save_cast('test', 'Mara', 'New wardrobe', 'Quiet voice', str(reference), selected='mara', voice_id='voice-mara')
+        self.assertIn('REVIEW CHANGES', app.cast_style_card_html('test'))
+        self.assertEqual(app._episode_stage_snapshot('test')['action'], 'Approve cast and style')
 
     def test_shared_job_bar_keeps_technical_model_details_out_of_default_shell(self):
         bar = app.shared_job_bar_html('test')
